@@ -81,6 +81,31 @@ curl -H "Authorization: TOKEN" \
 4. **Run Tests**: `emberfall ./backend/emberfall_tests.yml`
 5. **Clean Up**: `make dev-down` or `make clean`
 
+### Decoder Ring Controls (local)
+
+Each question can list the security controls that decoder ring maps to its ZTMM functions: CMS ARS 5.2 for CMS systems, NIST SP 800-53 for every other OpDiv. ZTMF stores only which ZTMM function each of its functions covers (`function_ztmm_links`); the API reads the controls from decoder ring on each request, so a decoder ring reseed shows on the next page load. The questionnaire's right rail lists a question's controls, and the Pillar Scores breakdown adds them per question, filling in the ones behind the maturity a system has yet to reach.
+
+**One command:** with `ztmf-ui` and `zt-decoder-ring` cloned beside this repo,
+
+```bash
+# once: set up decoder ring, and add its NIST (standard) line as a second checkout
+make -C ../zt-decoder-ring setup
+git -C ../zt-decoder-ring worktree add ../zt-decoder-ring-standard origin/standard
+make -C ../zt-decoder-ring-standard setup
+
+make demo-up      # both catalogs on :3010 / :3011, the API with the Star Wars seed, the UI on :5180
+make demo-status
+make demo-down
+```
+
+The Star Wars seed puts most systems in fictional OpDivs, so the demo has its EMPIRE OpDiv read ARS alongside CMS (system 1002) and the rest read NIST (e.g. IMPNAVY's 1101). Without the NIST checkout, the demo still runs; non-ARS systems show no controls. To keep an existing dev stack untouched, give the demo its own project and ports: `COMPOSE_PROJECT_NAME=ztmf-demo DB_PORT=54331 API_PORT=8081 make demo-up`. Logs are in `.demo/`.
+
+**By hand:** `make dev-setup` reads `DECODER_RING_ARS_URL` / `DECODER_RING_NIST_URL` (and their `_PUBLIC_URL`s, the addresses browsers open) and `DECODER_RING_ARS_OPDIVS` (default `CMS`); run decoder ring's `make dev DEV_APP_PORT=…` in each checkout to match. In `ztmf-ui`, set `VITE_DECODER_RING_LINKS_ENABLED=true` for the links.
+
+To see a change come through, edit decoder ring's seed source, run `make db-seed` there, and refresh ZTMF. With decoder ring stopped, ZTMF shows the last copy it fetched, or a notice if it has none.
+
+**Before deploying:** decoder ring's `/api/v1/ztmm-mappings` is unauthenticated, and every request, a 304 included, runs its fingerprint query over the mapping tables. Limit it to ZTMF first: a WAF rule allowing only ZTMF's egress addresses on that path, or a shared key ZTMF sends and the route checks.
+
 ## Architecture
 
 The ZTMF Scoring Application is comprised of a React-based Single-Page Application (SPA) that retrieves data from a REST API. The web assets for the SPA are hosted in an S3 bucket, and the API is hosted as an ECS service with containers deployed via Fargate behind an application load balancer. CloudFront provides the entrypoint with caching enabled for static assets, and a WAF for geofencing and other security measures. The database is provided by AWS Aurora Serverless V2 PostgreSQL.
