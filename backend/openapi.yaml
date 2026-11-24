@@ -80,6 +80,10 @@ components:
           description: Keyed by functionid. A function that is unknown or hidden is
             left out.
           type: object
+        publicUrl:
+          description: The catalog's Decoder Ring as browsers reach it, for links
+            the UI builds (its export).
+          type: string
         status:
           description: |-
             ok, stale (decoder ring unreachable; its last good copy), unavailable

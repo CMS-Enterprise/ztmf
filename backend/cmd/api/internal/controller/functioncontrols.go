@@ -110,7 +110,7 @@ var maturityLadder = []string{"TRADITIONAL", "INITIAL", "ADVANCED", "OPTIMAL", "
 // readMappings reads the catalog once, with the status and catalog fields set;
 // the mappings are nil when there is nothing to list. Decoder ring being down
 // never fails the request: the questionnaire still renders.
-func readMappings(ctx context.Context, src mappingsSource) (SystemControls, *decoderring.Mappings) {
+func readMappings(ctx context.Context, src mappingsSource, publicURL string) (SystemControls, *decoderring.Mappings) {
 	out := SystemControls{Status: "disabled", Functions: map[int32]FunctionControls{}}
 	if src == nil {
 		return out, nil
@@ -121,6 +121,7 @@ func readMappings(ctx context.Context, src mappingsSource) (SystemControls, *dec
 		return out, nil
 	}
 	out.Status, out.CatalogKey, out.CatalogLabel = "ok", m.CatalogKey, m.CatalogLabel
+	out.PublicURL = strings.TrimRight(publicURL, "/")
 	if stale {
 		out.Status = "stale"
 	}
@@ -193,6 +194,8 @@ type SystemControls struct {
 	Status       string `json:"status"`
 	CatalogKey   string `json:"catalogKey,omitempty"`
 	CatalogLabel string `json:"catalogLabel,omitempty"`
+	// The catalog's Decoder Ring as browsers reach it, for links the UI builds (its export).
+	PublicURL string `json:"publicUrl,omitempty"`
 	// Keyed by functionid. A function that is unknown or hidden is left out.
 	Functions map[int32]FunctionControls `json:"functions"`
 }
@@ -248,7 +251,7 @@ func ListSystemControls(w http.ResponseWriter, r *http.Request) {
 		respond(w, r, nil, err)
 		return
 	}
-	out, m := readMappings(r.Context(), cat.source)
+	out, m := readMappings(r.Context(), cat.source, cat.publicURL)
 	for functionID, ztmmIDs := range links {
 		out.Functions[functionID] = functionControls(m, cat.publicURL, ztmmIDs)
 	}

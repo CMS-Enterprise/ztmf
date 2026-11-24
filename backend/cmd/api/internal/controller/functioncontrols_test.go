@@ -23,7 +23,7 @@ func (f fakeMappings) Mappings(context.Context) (*decoderring.Mappings, bool, er
 
 // controlsFor reads src as ListSystemControls does, for one function.
 func controlsFor(src mappingsSource, publicURL string, ztmmIDs []string) (SystemControls, FunctionControls) {
-	read, m := readMappings(context.Background(), src)
+	read, m := readMappings(context.Background(), src, publicURL)
 	return read, functionControls(m, publicURL, ztmmIDs)
 }
 
@@ -46,8 +46,8 @@ func TestFunctionControlsMergesFunctions(t *testing.T) {
 
 	read, got := controlsFor(src, "http://dr.test", []string{"identity.access-management", "identity.risk-assessments"})
 
-	if read.Status != "ok" || read.CatalogLabel != "CMS ARS 5.2" {
-		t.Fatalf("status=%q label=%q", read.Status, read.CatalogLabel)
+	if read.Status != "ok" || read.CatalogLabel != "CMS ARS 5.2" || read.PublicURL != "http://dr.test" {
+		t.Fatalf("status=%q label=%q publicUrl=%q", read.Status, read.CatalogLabel, read.PublicURL)
 	}
 	if len(got.Controls) != 2 || got.Controls[0].ControlNumber != "AC-02" || got.Controls[1].ControlNumber != "AC-02(01)" {
 		t.Fatalf("controls = %+v, want AC-02 then AC-02(01)", got.Controls)
