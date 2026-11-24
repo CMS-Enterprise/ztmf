@@ -154,11 +154,14 @@ func mergeControls(m *decoderring.Mappings, publicURL string, ztmmIDs []string) 
 						seen.Maturities = append(seen.Maturities, mat)
 					}
 				}
-				if designationRank(c.Designation) < designationRank(seen.Designation) {
-					seen.Designation = c.Designation
+				// If Applicable as the strongest designation says: only when every
+				// linked function giving it does.
+				switch rank := designationRank(c.Designation); {
+				case rank < designationRank(seen.Designation):
+					seen.Designation, seen.IfApplicable = c.Designation, c.IfApplicable
+				case rank == designationRank(seen.Designation):
+					seen.IfApplicable = seen.IfApplicable && c.IfApplicable
 				}
-				// If Applicable only when it is under every linked function.
-				seen.IfApplicable = seen.IfApplicable && c.IfApplicable
 				continue
 			}
 			qc := FunctionControl{Control: c}

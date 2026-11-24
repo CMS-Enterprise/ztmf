@@ -115,6 +115,18 @@ func TestFunctionControlsKeepsTheStrongestDesignation(t *testing.T) {
 	}
 }
 
+func TestFunctionControlsTakesIfApplicableFromTheStrongestDesignation(t *testing.T) {
+	key, supporting := "KEY", "SUPPORTING"
+	src := fakeMappings{m: &decoderring.Mappings{Functions: map[string][]decoderring.Control{
+		"identity.authentication-users": {{ControlNumber: "IA-02", Designation: &supporting}},
+		"identity.access-management":    {{ControlNumber: "IA-02", Designation: &key, IfApplicable: true}},
+	}}}
+	_, got := controlsFor(src, "", []string{"identity.authentication-users", "identity.access-management"})
+	if c := got.Controls[0]; c.Designation == nil || *c.Designation != "KEY" || !c.IfApplicable {
+		t.Errorf("IA-02 = %+v, want KEY, if applicable", c)
+	}
+}
+
 func TestUsesArs(t *testing.T) {
 	ars := []string{"CMS", " ihs "}
 	for code, want := range map[string]bool{"CMS": true, "cms": true, "IHS": true, "CDC": false, "": false} {
@@ -149,4 +161,3 @@ func TestFunctionControlsIfApplicableAndCoverage(t *testing.T) {
 		t.Error("an unlinked function is not a catalog gap")
 	}
 }
-
