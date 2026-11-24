@@ -88,17 +88,18 @@ Each question can list the security controls that decoder ring maps to its ZTMM 
 **One command:** with `ztmf-ui` and `zt-decoder-ring` cloned beside this repo,
 
 ```bash
-# once: set up decoder ring, and add its NIST (standard) line as a second checkout
+# once: set up decoder ring, add its NIST (standard) line as a second checkout, and install the UI
 make -C ../zt-decoder-ring setup
 git -C ../zt-decoder-ring worktree add ../zt-decoder-ring-standard origin/standard
 make -C ../zt-decoder-ring-standard setup
+(cd ../ztmf-ui && corepack enable yarn && yarn)
 
 make demo-up      # both catalogs on :3010 / :3011, the API with the Star Wars seed, the UI on :5180
 make demo-status
 make demo-down
 ```
 
-The Star Wars seed puts most systems in fictional OpDivs, so the demo has its EMPIRE OpDiv read ARS alongside CMS (system 1002) and the rest read NIST (e.g. IMPNAVY's 1101). Without the NIST checkout, the demo still runs; non-ARS systems show no controls. To keep an existing dev stack untouched, give the demo its own project and ports: `COMPOSE_PROJECT_NAME=ztmf-demo DB_PORT=54331 API_PORT=8081 make demo-up`. Logs are in `.demo/`.
+The Star Wars seed puts most systems in fictional OpDivs, so the demo has its EMPIRE OpDiv read ARS alongside CMS (system 1002) and the rest read NIST (e.g. IMPNAVY's 1101). Without the NIST checkout, the demo still runs; non-ARS systems show no controls. Both decoder ring checkouts need the `/api/v1/ztmm-mappings` route; until it is on `main` and `standard`, check out the branches that add it. To keep an existing dev stack untouched, give the demo its own project and ports: `COMPOSE_PROJECT_NAME=ztmf-demo DB_PORT=54335 API_PORT=8095 make demo-up`. Logs are in `.demo/`; if `demo-up` fails partway, run `make demo-down` before trying again, since the servers it started keep running.
 
 **By hand:** `make dev-setup` reads `DECODER_RING_ARS_URL` / `DECODER_RING_NIST_URL` (and their `_PUBLIC_URL`s, the addresses browsers open) and `DECODER_RING_ARS_OPDIVS` (default `CMS`); run decoder ring's `make dev DEV_APP_PORT=…` in each checkout to match. In `ztmf-ui`, set `VITE_DECODER_RING_LINKS_ENABLED=true` for the links.
 
