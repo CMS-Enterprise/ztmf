@@ -180,7 +180,8 @@ func sanitizeErr(err error) (int, string, error) {
 		errors.Is(err, model.ErrNotesTooLong),
 		errors.Is(err, model.ErrNoReference):
 		status = 400
-	case errors.Is(err, model.ErrDbConnection):
+	case errors.Is(err, model.ErrDbConnection),
+		errors.Is(err, ErrServiceUnavailable):
 		err = ErrServiceUnavailable
 		status = 503
 	case errors.Is(err, model.ErrTooMuchData):

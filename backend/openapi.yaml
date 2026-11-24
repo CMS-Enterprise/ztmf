@@ -2139,6 +2139,66 @@ paths:
       summary: List the decoder ring controls mapped to several of a system's functions
       tags:
       - fismasystems
+  /fismasystems/{fismasystemid}/controls/export:
+    get:
+      description: Decoder ring's xlsx export of every control mapped to the system's
+        questions, with a ZTMF questions sheet listing each question's controls and
+        the next-level ones filled.
+      parameters:
+      - description: System; its OpDiv picks the catalog
+        in: path
+        name: fismasystemid
+        required: true
+        schema:
+          type: integer
+      - description: Data call whose answers set the next level
+        in: query
+        name: datacallid
+        required: true
+        schema:
+          type: integer
+      - description: Only this question's function
+        in: query
+        name: functionid
+        schema:
+          type: integer
+      responses:
+        "200":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                format: binary
+                type: string
+          description: OK
+        "400":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                $ref: '#/components/schemas/controller.apiResponse-any'
+          description: Bad Request
+        "403":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                $ref: '#/components/schemas/controller.apiResponse-any'
+          description: Forbidden
+        "404":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                $ref: '#/components/schemas/controller.apiResponse-any'
+          description: Not Found
+        "503":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                $ref: '#/components/schemas/controller.apiResponse-any'
+          description: Service Unavailable
+      security:
+      - bearerAuth: []
+      summary: Export a system's controls for its questions, from decoder ring
+      tags:
+      - fismasystems
   /fismasystems/{fismasystemid}/datacalls:
     get:
       parameters:

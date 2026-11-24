@@ -76,6 +76,7 @@ func Handler() http.Handler {
 	// TODO: deprecate this in favor of non-nested URIs
 	router.HandleFunc("/api/v1/fismasystems/{fismasystemid:[0-9]+}/questions", controller.ListFismaSystemQuestions).Methods("GET")
 	router.HandleFunc("/api/v1/fismasystems/{fismasystemid:[0-9]+}/controls", controller.ListSystemControls).Methods("GET")
+	router.HandleFunc("/api/v1/fismasystems/{fismasystemid:[0-9]+}/controls/export", controller.ExportSystemControls).Methods("GET")
 
 	// The options are the 1-4 scoring scale every answer points at. Create is
 	// nested so the owning function comes from the path; update is flat because

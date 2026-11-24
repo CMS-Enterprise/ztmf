@@ -25,10 +25,16 @@ type mappingsSource interface {
 	Mappings(ctx context.Context) (*decoderring.Mappings, bool, error)
 }
 
+// controlsExporter is decoder ring's export, swapped in tests.
+type controlsExporter interface {
+	Export(ctx context.Context, picks []string) ([]byte, error)
+}
+
 // catalog is one decoder ring deployment: its client, nil when not configured,
 // and the address browsers open its control pages at.
 type catalog struct {
 	source    mappingsSource
+	exporter  controlsExporter
 	publicURL string
 }
 
@@ -58,7 +64,7 @@ func newCatalog(name, url, publicURL string, allowHTTP bool) catalog {
 		log.Printf("decoderring: %s catalog off: %v", name, err)
 		return catalog{}
 	}
-	return catalog{source: client, publicURL: publicURL}
+	return catalog{source: client, exporter: client, publicURL: publicURL}
 }
 
 // usesArs reports whether a system in this OpDiv reads the CMS ARS catalog
