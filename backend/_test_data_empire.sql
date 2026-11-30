@@ -2032,6 +2032,50 @@ FROM (VALUES
 ) AS v(fismasystemid, fips)
 WHERE f.fismasystemid = v.fismasystemid AND f.fips IS NULL;
 
+-- Target maturity on the original fixture systems, so only LOYALTY-BEACON (3010)
+-- still shows the unset state. Mostly Advanced, with Optimal on the mission-critical
+-- systems and Initial on the one flagged legacy. The two decommissioned fixtures
+-- get Advanced, like ALDERAAN-COMMS (3007). Only fills a NULL, so running it
+-- again changes nothing.
+UPDATE public.fismasystems f
+SET target_maturity_tier = v.tier, target_maturity_justification = v.justification
+FROM (VALUES
+    (1001, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (1002, 'Optimal', 'Mission-critical system; leadership has funded the work to reach Optimal.'),
+    (1003, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (1004, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (1005, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (1006, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (1101, 'Optimal', 'Mission-critical system; leadership has funded the work to reach Optimal.'),
+    (1102, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (1103, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (1104, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (1105, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (1106, 'Optimal', 'Mission-critical system; leadership has funded the work to reach Optimal.'),
+    (1107, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (1108, 'Optimal', 'Mission-critical system; leadership has funded the work to reach Optimal.'),
+    (1109, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (1110, 'Optimal', 'Mission-critical system; leadership has funded the work to reach Optimal.'),
+    (2001, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (2002, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (2003, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (2004, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (2005, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (2006, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (2007, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (2008, 'Initial', 'Legacy platform scheduled for replacement; investment goes to the successor system.'),
+    (2009, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (2010, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (2011, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (2012, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (2013, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (2014, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (2015, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (2016, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.'),
+    (2017, 'Advanced', 'Advanced across all pillars is the realistic target with the current budget and staff.')
+) AS v(fismasystemid, tier, justification)
+WHERE f.fismasystemid = v.fismasystemid AND f.target_maturity_tier IS NULL;
+
 -- The same systems record HVA as No. The questionnaire's FIPS baseline only shows
 -- for a confirmed non-HVA, since an unrecorded HVA is unknown, so without this the
 -- Low and Moderate fixture systems would show no baseline. Only fills a NULL.
