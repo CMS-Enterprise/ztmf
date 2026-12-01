@@ -166,13 +166,23 @@ that now runs inside each container. `/crowdstrike/falconctl-opts/<cluster>`
 per-PR preview task) holds the CID, provisioning token and tags, and is created
 by hand outside Terraform. Terraform never reads it; it only builds the ARN for
 the containers' `secrets` and the execution roles, so a missing parameter fails
-the task at start, not the plan. The sensor image is pinned once, as the
+the task at start, not the plan. Create it as a `SecureString` with the default
+`aws/ssm` key. The execution roles have no `kms:Decrypt`, so a parameter under a
+customer-managed key also fails the task at start. The sensor image is pinned once, as the
 `image` default in `modules/falcon-sensor/variables.tf`; bump it there to move
 every task to a new sensor version. Each root's `falcon_image` is only an
 override and defaults to null.
 
-`dev.tfvars` and `impl.tfvars` turn the sensor on and `prod.tfvars` leaves it
-off. Dev picks up a change on the next merge to `main`. Impl does not apply on
+`dev.tfvars`, `impl.tfvars` and `prod.tfvars` all turn the sensor on. Dev and
+prod pick up a change on the next merge to `main`.
+
+Every container in a preview environment receives `FALCONCTL_OPTS` as an
+environment variable, so the author of an in-repo pull request could print it
+from code running in their preview. That reach covers ztmf-ui pull requests
+too: their previews apply this repo's `pr-env` from `main`, and ztmf-ui's
+runtime-config script runs inside the wrapped ui container. This is accepted:
+in-repo authors are team members, previews hold only synthetic seed data, and
+the value only enrolls sensors under our own CID. Impl does not apply on
 merge: it gets the change only when someone merges the nightly main-to-impl
 sync PR (`.github/workflows/nightly-impl-sync.yml`), which triggers the impl
 deploy.
@@ -187,9 +197,8 @@ aws ecs execute-command --cluster <cluster> --task <id> --container <name> --int
 
 This only works on a task started with ECS Exec enabled. In dev, the easy path
 is `make db-shell-dev`, which starts one (cluster `ztmf`, container `ztmfops`)
-and gives a shell where the same command runs directly. `db-tunnel.sh` accepts
-only dev and prod, and prod has the sensor off, so it is no help elsewhere. In
-impl, start a task from the `ops-impl` task definition in the `ztmf-impl`
+and gives a shell where the same command runs directly; `make db-shell-prod`
+does the same in prod. In impl, start a task from the `ops-impl` task definition in the `ztmf-impl`
 cluster yourself with `aws ecs run-task --enable-execute-command`, using the
 same Fargate launch type and private subnets `db-tunnel.sh` passes and the
 `ztmf_ops_task_impl` security group, then run the command above against it with
