@@ -168,10 +168,10 @@ by hand outside Terraform. Terraform never reads it; it only builds the ARN for
 the containers' `secrets` and the execution roles, so a missing parameter fails
 the task at start, not the plan. Create it as a `SecureString` with the default
 `aws/ssm` key. No execution role can decrypt with a customer-managed key, so a
-parameter under one also fails the task at start. The sensor image is pinned once, as the
-`image` default in `modules/falcon-sensor/variables.tf`; bump it there to move
-every task to a new sensor version. Each root's `falcon_image` is only an
-override and defaults to null.
+parameter under one also fails the task at start. The sensor image is pinned
+once, as the `image` default in `modules/falcon-sensor/variables.tf`; bump it
+there to move every task to a new sensor version. Each root's `falcon_image`
+is only an override and defaults to null.
 
 `dev.tfvars`, `impl.tfvars` and `prod.tfvars` all turn the sensor on. Dev and
 prod pick up a change on the next merge to `main`. Impl does not: it gets the
@@ -197,8 +197,9 @@ aws ecs execute-command --cluster <cluster> --task <id> --container <name> --int
 This only works on a task started with ECS Exec enabled. In dev, the easy path
 is `make db-shell-dev`, which starts one (cluster `ztmf`, container `ztmfops`)
 and gives a shell where the same command runs directly; `make db-shell-prod`
-does the same in prod. In impl, start a task from the `ops-impl` task definition in the `ztmf-impl`
-cluster yourself with `aws ecs run-task --enable-execute-command`, using the
+does the same in prod. In impl, start a task from the `ops-impl` task
+definition in the `ztmf-impl` cluster yourself with
+`aws ecs run-task --enable-execute-command`, using the
 same Fargate launch type and private subnets `db-tunnel.sh` passes and the
 `ztmf_ops_task_impl` security group, then run the command above against it with
 `--container ztmfops` (the container name is the same in every environment).
