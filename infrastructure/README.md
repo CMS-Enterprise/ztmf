@@ -167,14 +167,16 @@ per-PR preview task) holds the CID, provisioning token and tags, and is created
 by hand outside Terraform. Terraform never reads it; it only builds the ARN for
 the containers' `secrets` and the execution roles, so a missing parameter fails
 the task at start, not the plan. Create it as a `SecureString` with the default
-`aws/ssm` key. The execution roles have no `kms:Decrypt`, so a parameter under a
-customer-managed key also fails the task at start. The sensor image is pinned once, as the
+`aws/ssm` key. No execution role can decrypt with a customer-managed key, so a
+parameter under one also fails the task at start. The sensor image is pinned once, as the
 `image` default in `modules/falcon-sensor/variables.tf`; bump it there to move
 every task to a new sensor version. Each root's `falcon_image` is only an
 override and defaults to null.
 
 `dev.tfvars`, `impl.tfvars` and `prod.tfvars` all turn the sensor on. Dev and
-prod pick up a change on the next merge to `main`.
+prod pick up a change on the next merge to `main`. Impl does not: it gets the
+change only when it reaches the `impl` branch, whose pushes deploy through
+`orchestration-impl.yml`.
 
 Every container in a preview environment receives `FALCONCTL_OPTS` as an
 environment variable, so the author of an in-repo pull request could print it
@@ -182,10 +184,7 @@ from code running in their preview. That reach covers ztmf-ui pull requests
 too: their previews apply this repo's `pr-env` from `main`, and ztmf-ui's
 runtime-config script runs inside the wrapped ui container. This is accepted:
 in-repo authors are team members, previews hold only synthetic seed data, and
-the value only enrolls sensors under our own CID. Impl does not apply on
-merge: it gets the change only when someone merges the nightly main-to-impl
-sync PR (`.github/workflows/nightly-impl-sync.yml`), which triggers the impl
-deploy.
+the value only enrolls sensors under our own CID.
 
 To check a sensor, run `falconctl -g --aid` in a container through the
 sensor's bundled loader; it prints an agent ID once the sensor is connected:
