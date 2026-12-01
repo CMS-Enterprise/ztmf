@@ -33,5 +33,5 @@ enable_cert_rotation_lambda = true
 cert_rotation_prefix        = "prod"
 cert_rotation_domain        = "ztmf.cms.gov"
 
-# CrowdStrike Falcon container sensor. Off until dev is verified.
-falcon_enabled = false
+# CrowdStrike Falcon container sensor, on in every environment.
+falcon_enabled = true
