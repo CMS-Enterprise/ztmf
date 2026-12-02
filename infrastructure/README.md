@@ -162,8 +162,7 @@ per-PR environments) runs the Falcon container sensor through
 volume, and every other container starts through the sensor's entrypoint
 wrapper. Task memory doubles while it is on, as headroom for the sensor process
 that now runs inside each container. `/crowdstrike/falconctl-opts/<cluster>`
-(`<cluster>` is `ztmf` or `ztmf-impl`; the dev `ztmf` one also feeds every
-per-PR preview task) holds the CID, provisioning token and tags, and is created
+(`<cluster>` is `ztmf`; the dev one also feeds every per-PR preview task) holds the CID, provisioning token and tags, and is created
 by hand outside Terraform. Terraform never reads it; it only builds the ARN for
 the containers' `secrets` and the execution roles, so a missing parameter fails
 the task at start, not the plan. Create it as a `SecureString` with the default
@@ -173,10 +172,8 @@ once, as the `image` default in `modules/falcon-sensor/variables.tf`; bump it
 there to move every task to a new sensor version. Each root's `falcon_image`
 is only an override and defaults to null.
 
-`dev.tfvars`, `impl.tfvars` and `prod.tfvars` all turn the sensor on. Dev and
-prod pick up a change on the next merge to `main`. Impl does not: it gets the
-change only when it reaches the `impl` branch, whose pushes deploy through
-`orchestration-impl.yml`.
+`dev.tfvars` and `prod.tfvars` both turn the sensor on, and both pick up a
+change on the next merge to `main`.
 
 Every container in a preview environment receives `FALCONCTL_OPTS` as an
 environment variable, so the author of an in-repo pull request could print it
@@ -197,13 +194,7 @@ aws ecs execute-command --cluster <cluster> --task <id> --container <name> --int
 This only works on a task started with ECS Exec enabled. In dev, the easy path
 is `make db-shell-dev`, which starts one (cluster `ztmf`, container `ztmfops`)
 and gives a shell where the same command runs directly; `make db-shell-prod`
-does the same in prod. In impl, start a task from the `ops-impl` task
-definition in the `ztmf-impl` cluster yourself with
-`aws ecs run-task --enable-execute-command`, using the
-same Fargate launch type and private subnets `db-tunnel.sh` passes and the
-`ztmf_ops_task_impl` security group, then run the command above against it with
-`--container ztmfops` (the container name is the same in every environment).
-The `ztmf_api` service has no ECS Exec, so check its hosts in the Falcon
+does the same in prod. The `ztmf_api` service has no ECS Exec, so check its hosts in the Falcon
 console, and its task's `falcon-init` log stream for sensor install errors.
 
 ### Seeding `cert-rotation/acm-arn` for a new environment
