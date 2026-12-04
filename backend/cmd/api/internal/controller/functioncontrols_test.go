@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/CMS-Enterprise/ztmf/backend/internal/decoderring"
+	"github.com/CMS-Enterprise/ztmf/backend/internal/model"
 )
 
 type fakeMappings struct {
@@ -133,6 +134,17 @@ func TestUsesArs(t *testing.T) {
 		if got := usesArs(code, ars); got != want {
 			t.Errorf("usesArs(%q) = %v, want %v", code, got, want)
 		}
+	}
+}
+
+func TestCanOpenArsLinks(t *testing.T) {
+	for idp, want := range map[string]bool{"okta": true, "entra": false, "": false} {
+		if got := canOpenArsLinks(&model.User{IdentityProvider: idp}); got != want {
+			t.Errorf("canOpenArsLinks(%q) = %v, want %v", idp, got, want)
+		}
+	}
+	if canOpenArsLinks(nil) {
+		t.Error("canOpenArsLinks(nil) = true, want false")
 	}
 }
 

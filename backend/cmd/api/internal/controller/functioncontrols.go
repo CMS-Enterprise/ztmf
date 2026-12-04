@@ -83,13 +83,22 @@ func catalogForSystem(ctx context.Context, id int32) (catalog, error) {
 	if err != nil {
 		return catalog{}, err
 	}
-	if !model.UserFromContext(ctx).CanAccessFismaSystem(sys.OpDivID, sys.FismaSystemID) {
+	user := model.UserFromContext(ctx)
+	if !user.CanAccessFismaSystem(sys.OpDivID, sys.FismaSystemID) {
 		return catalog{}, ErrForbidden
 	}
 	if sys.Code != nil && usesArs(*sys.Code, config.GetInstance().DecoderRing.ArsOpDivs) {
+		if !canOpenArsLinks(user) {
+			ars.publicURL = ""
+		}
 		return ars, nil
 	}
 	return nist, nil
+}
+
+// canOpenArsLinks: the ARS decoder ring is on the CMS network, so only CMS (Okta) users get links to it.
+func canOpenArsLinks(u *model.User) bool {
+	return u != nil && u.IdentityProvider == "okta"
 }
 
 // maturityRank places a value off the ladder last, as decoder ring does.
