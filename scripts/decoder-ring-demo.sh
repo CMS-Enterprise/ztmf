@@ -117,7 +117,7 @@ up() {
   fi
   # Environment variables, so the checkout's .env.development.local is left alone.
   start ui bash -c "cd '$ZTMF_UI_DIR' && exec env VITE_CF_DOMAIN=http://localhost:$API_PORT \
-    VITE_IDP_ENABLED=false VITE_DECODER_RING_LINKS_ENABLED=true \
+    VITE_IDP_ENABLED=false \
     npx vite --port $DEMO_UI_PORT --strictPort"
   wait_for ui "http://localhost:$DEMO_UI_PORT/"
 
