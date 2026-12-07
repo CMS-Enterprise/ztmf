@@ -77,7 +77,7 @@ jobs:
           args: --severity-threshold=high --file=./backend/Dockerfile --policy-path=./backend/.snyk
       
       - name: Start API and Postgres Containers
-        uses: hoverkraft-tech/compose-action@cdaf49f2d715a87c3387e86cb35c772b14f0efe0 # v3.2.1
+        uses: hoverkraft-tech/compose-action@2b5b9a275511b1f6f417d2095608d6290c10aec4 # v3.2.2
         with:
           compose-file: ./backend/actions-compose.yml
         env:
@@ -128,7 +128,7 @@ jobs:
 
       - name: AWS - Get Credentials
         if: inputs.deploy
-        uses: aws-actions/configure-aws-credentials@e1253824e5c10ff9df46874f81ed3ec929e19cfd # v6.3.0
+        uses: aws-actions/configure-aws-credentials@dc15517bef6b1d2dbba9c6871a971c61ecfbc08e # v6.3.2
         with:
           role-to-assume: ${{ secrets.ROLEARN }}
           role-duration-seconds: 900
