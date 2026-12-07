@@ -83,29 +83,13 @@ curl -H "Authorization: TOKEN" \
 
 ### Decoder Ring Controls (local)
 
-Each question can list the security controls that decoder ring maps to its ZTMM functions: CMS ARS 5.2 for CMS systems, NIST SP 800-53 for every other OpDiv. ZTMF stores only which ZTMM function each of its functions covers (`function_ztmm_links`); the API reads the controls from decoder ring on each request, so a decoder ring reseed shows on the next page load. The questionnaire's right rail lists a question's controls, and the Pillar Scores breakdown adds them per question, filling in the ones behind the maturity a system has yet to reach.
+Each question can list the security controls that decoder ring maps to its ZTMM functions: CMS ARS 5.2 for CMS systems, NIST SP 800-53 for every other OpDiv. ZTMF stores only which ZTMM function each of its functions covers (`function_ztmm_links`); the API reads the controls from decoder ring, revalidating at most every 15 seconds, so a decoder ring reseed shows within seconds. The questionnaire's right rail lists a question's controls, and the Pillar Scores breakdown adds them per question, filling in the ones behind the maturity a system has yet to reach.
 
-**One command:** with `ztmf-ui` and `zt-decoder-ring` cloned beside this repo,
-
-```bash
-# once: set up decoder ring, add its NIST (standard) line as a second checkout, and install the UI
-make -C ../zt-decoder-ring setup
-git -C ../zt-decoder-ring worktree add ../zt-decoder-ring-standard origin/standard
-make -C ../zt-decoder-ring-standard setup
-(cd ../ztmf-ui && corepack enable yarn && yarn)
-
-make demo-up      # both catalogs on :3010 / :3011, the API with the Star Wars seed, the UI on :5180
-make demo-status
-make demo-down
-```
-
-The Star Wars seed puts most systems in fictional OpDivs, so the demo has its EMPIRE OpDiv read ARS alongside CMS (system 1002) and the rest read NIST (e.g. IMPNAVY's 1101). Without the NIST checkout, the demo still runs; non-ARS systems show no controls. Both decoder ring checkouts need the `/api/v1/ztmm-mappings` route; until it is on `main` and `standard`, check out the branches that add it. To keep an existing dev stack untouched, give the demo its own project and ports: `COMPOSE_PROJECT_NAME=ztmf-demo DB_PORT=54335 API_PORT=8095 make demo-up`. Logs are in `.demo/`; if `demo-up` fails partway, run `make demo-down` before trying again, since the servers it started keep running.
-
-**By hand:** `make dev-setup` reads `DECODER_RING_ARS_URL` / `DECODER_RING_NIST_URL` (and their `_PUBLIC_URL`s, the addresses browsers open) and `DECODER_RING_ARS_OPDIVS` (default `CMS`); run decoder ring's `make dev DEV_APP_PORT=…` in each checkout to match. Links show for CMS users when the `_PUBLIC_URL` is set. Deployed, `DECODER_RING_ARS_API_KEY` / `DECODER_RING_NIST_API_KEY` hold the shared secret decoder ring requires on its mappings route; leave them unset locally.
+**Setup:** with `zt-decoder-ring` cloned beside this repo, `make dev-setup` reads `DECODER_RING_ARS_URL` / `DECODER_RING_NIST_URL` (and their `_PUBLIC_URL`s, the addresses browsers open) and `DECODER_RING_ARS_OPDIVS` (default `CMS`); run decoder ring's `make dev DEV_APP_PORT=…` in each checkout to match. Links show for CMS users when the `_PUBLIC_URL` is set. Deployed, `DECODER_RING_ARS_API_KEY` / `DECODER_RING_NIST_API_KEY` hold the shared secret decoder ring requires on its mappings route; leave them unset locally.
 
 To see a change come through, edit decoder ring's seed source, run `make db-seed` there, and refresh ZTMF; the change shows within 15 seconds. With decoder ring stopped, ZTMF shows the last copy it fetched, or hides the controls if it has none.
 
-**Before deploying:** decoder ring's `/api/v1/ztmm-mappings` is unauthenticated, and every request, a 304 included, runs its fingerprint query over the mapping tables. Limit it to ZTMF first: a WAF rule allowing only ZTMF's egress addresses on that path, or a shared key ZTMF sends and the route checks.
+**Deployed:** ZTMF reaches decoder ring at its public hostname from its NAT address, which decoder ring's WAF allowlists, and sends the shared key on mappings reads (ztmf-misc#480). Exports are cached until the mappings change and kept under decoder ring's per-address export limit.
 
 ## Architecture
 

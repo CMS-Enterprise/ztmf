@@ -11,9 +11,9 @@ API_PORT ?= 8080
 # on the published host port. Container isolation is handled by COMPOSE_PROJECT_NAME.
 DB_PORT ?= 54321
 # Decoder ring (ztmf-misc#446): one deployment per catalog, CMS ARS for the
-# OpDivs in DECODER_RING_ARS_OPDIVS and NIST SP 800-53 for the rest, on the
-# ports `make demo-up` runs them on. The API container reaches them through the
-# host; browsers open links on localhost.
+# OpDivs in DECODER_RING_ARS_OPDIVS and NIST SP 800-53 for the rest, each run
+# locally with decoder ring's `make dev DEV_APP_PORT=…`. The API container
+# reaches them through the host; browsers open links on localhost.
 DECODER_RING_ARS_URL ?= http://host.docker.internal:3010
 DECODER_RING_ARS_PUBLIC_URL ?= http://localhost:3010
 DECODER_RING_NIST_URL ?= http://host.docker.internal:3011
@@ -39,7 +39,7 @@ EMBERFALL_CHECKSUMS_URL := https://github.com/aquia-inc/emberfall/releases/downl
 # `make install-emberfall EMBERFALL_BIN_DIR=/usr/local/bin`.
 EMBERFALL_BIN_DIR ?= $(HOME)/.local/bin
 
-.PHONY: demo-up demo-down demo-status decoder-ring-fixtures dev-setup dev-up dev-down dev-logs generate-jwt generate-openapi lint-openapi clean help test-empire-data test test-unit test-integration test-coverage test-coverage-view test-coverage-text test-build test-e2e test-full install-emberfall full-stack-up full-stack-down frontend-env db-shell-dev db-shell-prod db-forward-dev db-forward-prod check-questionnaire-versions
+.PHONY: decoder-ring-fixtures dev-setup dev-up dev-down dev-logs generate-jwt generate-openapi lint-openapi clean help test-empire-data test test-unit test-integration test-coverage test-coverage-view test-coverage-text test-build test-e2e test-full install-emberfall full-stack-up full-stack-down frontend-env db-shell-dev db-shell-prod db-forward-dev db-forward-prod check-questionnaire-versions
 
 # Default target
 help:
@@ -82,8 +82,7 @@ help:
 	@echo ""
 	@echo "Examples:"
 	@echo "  make dev-setup                           # Full dev environment setup"
-	@echo "  make demo-up                             # ZTMF + Decoder Ring (both catalogs) + UI, from sibling checkouts"
-	@echo "  make decoder-ring-fixtures               # Refresh the Decoder Ring contract fixtures from a running demo"
+	@echo "  make decoder-ring-fixtures               # Refresh the Decoder Ring contract fixtures from running Decoder Rings"
 	@echo "  make test                                 # Run all tests"
 	@echo "  make generate-jwt EMAIL=test@example.com # Generate JWT for specific user"
 	@echo "  make test-empire-data                    # Get tokens for Star Wars test users"
@@ -461,18 +460,7 @@ frontend-env:
 	echo "   make frontend-env EMAIL=your.email@example.com"
 
 # Full stack development (backend + frontend)
-# ZTMF with Decoder Ring (ztmf-misc#446): both catalogs, the API and the UI from
-# sibling checkouts. See scripts/decoder-ring-demo.sh for the checkouts and ports.
-demo-up:
-	@scripts/decoder-ring-demo.sh up
-
-demo-down:
-	@scripts/decoder-ring-demo.sh down
-
-demo-status:
-	@scripts/decoder-ring-demo.sh status
-
-# Refresh the contract tests' copy of each catalog's response from a running demo.
+# Refresh the contract tests' copy of each catalog's response from running decoder rings.
 decoder-ring-fixtures:
 	@for c in ars:$${DR_ARS_PORT:-3010} nist:$${DR_NIST_PORT:-3011}; do \
 		curl -sf "http://localhost:$${c#*:}/api/v1/ztmm-mappings" | \
