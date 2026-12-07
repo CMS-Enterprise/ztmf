@@ -2,6 +2,7 @@ package controller
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -30,6 +31,7 @@ import (
 // @Failure		400	{object}	apiResponse[any]
 // @Failure		403	{object}	apiResponse[any]
 // @Failure		404	{object}	apiResponse[any]
+// @Failure		429	{object}	apiResponse[any]	"Too many exports; try again shortly"
 // @Failure		503	{object}	apiResponse[any]
 // @Router			/fismasystems/{fismasystemid}/controls/export [get]
 func ExportSystemControls(w http.ResponseWriter, r *http.Request) {
@@ -106,6 +108,10 @@ func ExportSystemControls(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	body, err := cat.exporter.Export(ctx, picks)
+	if errors.Is(err, decoderring.ErrRateLimited) {
+		respond(w, r, nil, ErrTooManyRequests)
+		return
+	}
 	if err != nil {
 		log.Printf("ExportSystemControls: decoder ring export (fismasystemid=%d): %v", systemID, err)
 		respond(w, r, nil, ErrServiceUnavailable)

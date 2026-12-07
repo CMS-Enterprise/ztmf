@@ -11,13 +11,15 @@ import (
 	"time"
 )
 
-// testClient reads from an httptest server, which serves plain http.
+// testClient reads from an httptest server, which serves plain http, and
+// revalidates on every read unless a test sets freshFor.
 func testClient(t *testing.T, url string) *Client {
 	t.Helper()
 	c, err := NewClient(url, true)
 	if err != nil {
 		t.Fatal(err)
 	}
+	c.freshFor = 0
 	return c
 }
 
@@ -247,5 +249,44 @@ func TestMappingsSharesOneFetchAcrossConcurrentReads(t *testing.T) {
 	wg.Wait()
 	if hits.Load() != 1 {
 		t.Fatalf("hits = %d, want the reads to share one fetch", hits.Load())
+	}
+}
+
+func TestMappingsAsksDecoderRingAtMostOncePerWindow(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		if r.Header.Get("If-None-Match") == `"v1"` {
+			w.WriteHeader(http.StatusNotModified)
+			return
+		}
+		w.Header().Set("ETag", `"v1"`)
+		w.Write([]byte(body))
+	}))
+	defer srv.Close()
+
+	c := testClient(t, srv.URL)
+	c.freshFor = 15 * time.Second
+	clock := time.Now()
+	c.now = func() time.Time { return clock }
+	read := func() {
+		t.Helper()
+		if m, stale, err := c.Mappings(context.Background()); m == nil || stale || err != nil {
+			t.Fatalf("m=%v stale=%v err=%v", m, stale, err)
+		}
+	}
+
+	read()
+	read()
+	clock = clock.Add(14 * time.Second)
+	read()
+	if hits.Load() != 1 {
+		t.Fatalf("hits within the window = %d, want 1", hits.Load())
+	}
+	clock = clock.Add(2 * time.Second) // past the window: revalidate, a 304
+	read()
+	read()
+	if hits.Load() != 2 {
+		t.Errorf("hits = %d, want 2: one revalidation per window", hits.Load())
 	}
 }

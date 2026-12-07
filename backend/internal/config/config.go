@@ -107,6 +107,9 @@ type config struct {
 		NistPublicURL string `env:"DECODER_RING_NIST_PUBLIC_URL"`
 		// OpDiv codes; an empty value reads as unset, so the default holds.
 		ArsOpDivs []string `env:"DECODER_RING_ARS_OPDIVS" envDefault:"CMS" envSeparator:","`
+		// Shared secret decoder ring requires on its mappings route; unset locally.
+		ArsAPIKey  string `env:"DECODER_RING_ARS_API_KEY"`
+		NistAPIKey string `env:"DECODER_RING_NIST_API_KEY"`
 	}
 	// SMTP config will be loaded from env vars if provided.
 	// If config secret is provided, struct field values will be overwritten by unmarshalling JSON from config secret value hence the pointer to struct

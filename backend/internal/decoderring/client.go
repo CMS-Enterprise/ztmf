@@ -1,7 +1,7 @@
 // Package decoderring reads decoder ring's control mappings (ztmf-misc#446).
 // Decoder ring is the source of truth; this keeps the last copy it served and
-// revalidates it on every read, so a reseed shows on the next request and an
-// unchanged catalog costs a 304.
+// revalidates it at most once per freshFor, so a reseed shows within seconds and
+// an unchanged catalog costs a 304.
 package decoderring
 
 import (
@@ -18,7 +18,11 @@ import (
 	"time"
 
 	"golang.org/x/sync/singleflight"
+	"golang.org/x/time/rate"
 )
+
+// APIKeyHeader carries the shared secret decoder ring requires on its mappings route.
+const APIKeyHeader = "X-Decoder-Ring-Key"
 
 // Control is one control or enhancement mapped to a ZTMM function.
 type Control struct {
@@ -48,6 +52,12 @@ type Mappings struct {
 type Client struct {
 	baseURL string
 	http    *http.Client
+	apiKey  string
+
+	exports exportCache
+	// Every user's exports reach decoder ring from one NAT address, so they
+	// share its per-address WAF limit; this keeps ZTMF under it.
+	exportLimit *rate.Limiter
 
 	// One fetch at a time: concurrent reads share it instead of each calling decoder ring.
 	flight singleflight.Group
@@ -55,11 +65,19 @@ type Client struct {
 	mu     sync.RWMutex
 	etag   string
 	cached *Mappings
+	// When decoder ring last confirmed cached; reads within freshFor skip it.
+	checkedAt time.Time
+	freshFor  time.Duration
 	// After a failed fetch, reads skip decoder ring until this time, so a hung
 	// decoder ring costs one timeout per cooldown rather than one per read.
 	retryAt time.Time
 	now     func() time.Time
 }
+
+// freshFor is how long a confirmed copy is served without asking decoder ring
+// again: at most one revalidation per window however busy ZTMF is, and a reseed
+// shows within it.
+const freshFor = 15 * time.Second
 
 // failureCooldown is how long reads skip decoder ring after a failed fetch.
 const failureCooldown = 30 * time.Second
@@ -92,16 +110,24 @@ func NewClient(baseURL string, allowHTTP bool) (*Client, error) {
 				return http.ErrUseLastResponse
 			},
 		},
-		now: time.Now,
+		now:         time.Now,
+		freshFor:    freshFor,
+		exportLimit: rate.NewLimiter(exportRate, exportBurst),
 	}, nil
 }
+
+// SetAPIKey sends key on every mappings read; empty sends none.
+func (c *Client) SetAPIKey(key string) { c.apiKey = key }
 
 // Mappings returns the current mappings. stale is true when decoder ring could
 // not be reached and the last good copy was served; with no copy, err is set.
 func (c *Client) Mappings(ctx context.Context) (m *Mappings, stale bool, err error) {
 	c.mu.RLock()
-	etag, cached, retryAt := c.etag, c.cached, c.retryAt
+	etag, cached, retryAt, checkedAt := c.etag, c.cached, c.retryAt, c.checkedAt
 	c.mu.RUnlock()
+	if cached != nil && c.now().Before(checkedAt.Add(c.freshFor)) {
+		return cached, false, nil
+	}
 
 	var fresh *Mappings
 	var newEtag string
@@ -124,6 +150,11 @@ func (c *Client) Mappings(ctx context.Context) (m *Mappings, stale bool, err err
 		}
 		return nil, false, err
 	case fresh == nil: // 304
+		c.mu.Lock()
+		if c.etag == etag {
+			c.checkedAt = c.now()
+		}
+		c.mu.Unlock()
 		return cached, false, nil
 	}
 
@@ -131,7 +162,7 @@ func (c *Client) Mappings(ctx context.Context) (m *Mappings, stale bool, err err
 	// Only over the copy this read revalidated: a slower read that started
 	// before a reseed must not replace a newer copy another read stored.
 	if c.etag == etag {
-		c.etag, c.cached = newEtag, fresh
+		c.etag, c.cached, c.checkedAt = newEtag, fresh, c.now()
 	}
 	c.mu.Unlock()
 	return fresh, false, nil
@@ -162,6 +193,9 @@ func (c *Client) fetch(ctx context.Context, etag string) (*Mappings, string, err
 	}
 	if etag != "" {
 		req.Header.Set("If-None-Match", etag)
+	}
+	if c.apiKey != "" {
+		req.Header.Set(APIKeyHeader, c.apiKey)
 	}
 	res, err := c.http.Do(req)
 	if err != nil {

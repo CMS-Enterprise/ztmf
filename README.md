@@ -101,9 +101,9 @@ make demo-down
 
 The Star Wars seed puts most systems in fictional OpDivs, so the demo has its EMPIRE OpDiv read ARS alongside CMS (system 1002) and the rest read NIST (e.g. IMPNAVY's 1101). Without the NIST checkout, the demo still runs; non-ARS systems show no controls. Both decoder ring checkouts need the `/api/v1/ztmm-mappings` route; until it is on `main` and `standard`, check out the branches that add it. To keep an existing dev stack untouched, give the demo its own project and ports: `COMPOSE_PROJECT_NAME=ztmf-demo DB_PORT=54335 API_PORT=8095 make demo-up`. Logs are in `.demo/`; if `demo-up` fails partway, run `make demo-down` before trying again, since the servers it started keep running.
 
-**By hand:** `make dev-setup` reads `DECODER_RING_ARS_URL` / `DECODER_RING_NIST_URL` (and their `_PUBLIC_URL`s, the addresses browsers open) and `DECODER_RING_ARS_OPDIVS` (default `CMS`); run decoder ring's `make dev DEV_APP_PORT=…` in each checkout to match. In `ztmf-ui`, set `VITE_DECODER_RING_LINKS_ENABLED=true` for the links.
+**By hand:** `make dev-setup` reads `DECODER_RING_ARS_URL` / `DECODER_RING_NIST_URL` (and their `_PUBLIC_URL`s, the addresses browsers open) and `DECODER_RING_ARS_OPDIVS` (default `CMS`); run decoder ring's `make dev DEV_APP_PORT=…` in each checkout to match. Links show for CMS users when the `_PUBLIC_URL` is set. Deployed, `DECODER_RING_ARS_API_KEY` / `DECODER_RING_NIST_API_KEY` hold the shared secret decoder ring requires on its mappings route; leave them unset locally.
 
-To see a change come through, edit decoder ring's seed source, run `make db-seed` there, and refresh ZTMF. With decoder ring stopped, ZTMF shows the last copy it fetched, or a notice if it has none.
+To see a change come through, edit decoder ring's seed source, run `make db-seed` there, and refresh ZTMF; the change shows within 15 seconds. With decoder ring stopped, ZTMF shows the last copy it fetched, or hides the controls if it has none.
 
 **Before deploying:** decoder ring's `/api/v1/ztmm-mappings` is unauthenticated, and every request, a 304 included, runs its fingerprint query over the mapping tables. Limit it to ZTMF first: a WAF rule allowing only ZTMF's egress addresses on that path, or a shared key ZTMF sends and the route checks.
 

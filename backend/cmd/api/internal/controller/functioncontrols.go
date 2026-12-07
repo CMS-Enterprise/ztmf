@@ -49,13 +49,13 @@ func decoderRingCatalogs() (ars, nist catalog) {
 		cfg := config.GetInstance()
 		// Plain http only where decoder ring runs beside the API on one machine.
 		allowHTTP := cfg.IsLocalOrTest()
-		arsCatalog = newCatalog("ARS", cfg.DecoderRing.ArsURL, cfg.DecoderRing.ArsPublicURL, allowHTTP)
-		nistCatalog = newCatalog("NIST", cfg.DecoderRing.NistURL, cfg.DecoderRing.NistPublicURL, allowHTTP)
+		arsCatalog = newCatalog("ARS", cfg.DecoderRing.ArsURL, cfg.DecoderRing.ArsPublicURL, cfg.DecoderRing.ArsAPIKey, allowHTTP)
+		nistCatalog = newCatalog("NIST", cfg.DecoderRing.NistURL, cfg.DecoderRing.NistPublicURL, cfg.DecoderRing.NistAPIKey, allowHTTP)
 	})
 	return arsCatalog, nistCatalog
 }
 
-func newCatalog(name, url, publicURL string, allowHTTP bool) catalog {
+func newCatalog(name, url, publicURL, apiKey string, allowHTTP bool) catalog {
 	if url == "" {
 		return catalog{}
 	}
@@ -64,6 +64,7 @@ func newCatalog(name, url, publicURL string, allowHTTP bool) catalog {
 		log.Printf("decoderring: %s catalog off: %v", name, err)
 		return catalog{}
 	}
+	client.SetAPIKey(apiKey)
 	return catalog{source: client, exporter: client, publicURL: publicURL}
 }
 

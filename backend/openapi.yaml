@@ -2188,6 +2188,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/controller.apiResponse-any'
           description: Not Found
+        "429":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                $ref: '#/components/schemas/controller.apiResponse-any'
+          description: Too many exports; try again shortly
         "503":
           content:
             application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:

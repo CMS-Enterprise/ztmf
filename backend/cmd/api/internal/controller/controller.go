@@ -144,6 +144,8 @@ func sanitizeErr(err error) (int, string, error) {
 		fallthrough
 	case errors.Is(err, ErrNotFound):
 		status = 404
+	case errors.Is(err, ErrTooManyRequests):
+		status = 429
 	case errors.Is(err, ErrSelfDelete):
 		status = 403
 		code = auth.CodeSelfDeleteForbidden
