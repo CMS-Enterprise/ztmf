@@ -37,8 +37,8 @@ const exportTimeout = 30 * time.Second
 
 // Export returns decoder ring's xlsx export of exactly these controls, each
 // without its enhancements unless picked. A file is reused until the mappings
-// change, so every system's whole-system export (the same picks) costs decoder
-// ring one call per reseed. A busy decoder ring (429) is retried once, after the
+// change, so systems whose answers pick the same controls share one call to
+// decoder ring per reseed. A busy decoder ring (429) is retried once, after the
 // wait it asks for, up to a few seconds.
 func (c *Client) Export(ctx context.Context, picks []string) ([]byte, error) {
 	c.mu.RLock()
