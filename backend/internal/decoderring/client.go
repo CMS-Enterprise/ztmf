@@ -52,7 +52,7 @@ type Mappings struct {
 type Client struct {
 	baseURL string
 	http    *http.Client
-	apiKey  string
+	apiKey  APIKey
 
 	exports exportCache
 	// Every user's exports reach decoder ring from one NAT address, so they
@@ -116,8 +116,21 @@ func NewClient(baseURL string, allowHTTP bool) (*Client, error) {
 	}, nil
 }
 
+// APIKey supplies the key decoder ring requires on its mappings route. reread
+// asks for it again after decoder ring refused the last one, e.g. once it rotated.
+type APIKey func(ctx context.Context, reread bool) (string, error)
+
 // SetAPIKey sends key on every mappings read; empty sends none.
-func (c *Client) SetAPIKey(key string) { c.apiKey = key }
+func (c *Client) SetAPIKey(key string) {
+	c.apiKey = nil
+	if key != "" {
+		c.apiKey = func(context.Context, bool) (string, error) { return key, nil }
+	}
+}
+
+// SetAPIKeySource reads the key from source on each mappings read. A source that
+// fails turns the controls off until a later read succeeds; it never fails the API.
+func (c *Client) SetAPIKeySource(source APIKey) { c.apiKey = source }
 
 // Mappings returns the current mappings. stale is true when decoder ring could
 // not be reached and the last good copy was served; with no copy, err is set.
@@ -185,8 +198,26 @@ func (c *Client) fetchShared(ctx context.Context, etag string) (*Mappings, strin
 	return r.m, r.etag, err
 }
 
-// fetch returns nil mappings on a 304.
+var errUnauthorized = errors.New("decoder ring refused the API key")
+
+// fetch returns nil mappings on a 304. A refused key is read again once and the
+// request retried, so a rotation needs no ZTMF redeploy.
 func (c *Client) fetch(ctx context.Context, etag string) (*Mappings, string, error) {
+	m, newEtag, err := c.fetchWithKey(ctx, etag, false)
+	if errors.Is(err, errUnauthorized) && c.apiKey != nil {
+		return c.fetchWithKey(ctx, etag, true)
+	}
+	return m, newEtag, err
+}
+
+func (c *Client) fetchWithKey(ctx context.Context, etag string, reread bool) (*Mappings, string, error) {
+	var key string
+	if c.apiKey != nil {
+		var err error
+		if key, err = c.apiKey(ctx, reread); err != nil {
+			return nil, "", fmt.Errorf("decoder ring API key: %w", err)
+		}
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/v1/ztmm-mappings", nil)
 	if err != nil {
 		return nil, "", err
@@ -194,8 +225,8 @@ func (c *Client) fetch(ctx context.Context, etag string) (*Mappings, string, err
 	if etag != "" {
 		req.Header.Set("If-None-Match", etag)
 	}
-	if c.apiKey != "" {
-		req.Header.Set(APIKeyHeader, c.apiKey)
+	if key != "" {
+		req.Header.Set(APIKeyHeader, key)
 	}
 	res, err := c.http.Do(req)
 	if err != nil {
@@ -222,6 +253,8 @@ func (c *Client) fetch(ctx context.Context, etag string) (*Mappings, string, err
 			return nil, "", fmt.Errorf("decoding decoder ring mappings: %w", err)
 		}
 		return &m, res.Header.Get("ETag"), nil
+	case http.StatusUnauthorized:
+		return nil, "", errUnauthorized
 	default:
 		return nil, "", fmt.Errorf("decoder ring answered %s", res.Status)
 	}

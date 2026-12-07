@@ -2,8 +2,10 @@ package decoderring
 
 import (
 	"context"
+	"errors"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -289,5 +291,71 @@ func TestMappingsAsksDecoderRingAtMostOncePerWindow(t *testing.T) {
 	read()
 	if hits.Load() != 2 {
 		t.Errorf("hits = %d, want 2: one revalidation per window", hits.Load())
+	}
+}
+
+func TestMappingsRereadsARefusedKeyOnce(t *testing.T) {
+	var sent []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		sent = append(sent, r.Header.Get(APIKeyHeader))
+		if r.Header.Get(APIKeyHeader) != "new" {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Write([]byte(body))
+	}))
+	defer srv.Close()
+	c := testClient(t, srv.URL)
+	key := "old"
+	c.SetAPIKeySource(func(_ context.Context, reread bool) (string, error) {
+		if reread {
+			key = "new" // rotated since the last read
+		}
+		return key, nil
+	})
+
+	if _, _, err := c.Mappings(context.Background()); err != nil {
+		t.Fatalf("want the rotated key read and the request retried: %v", err)
+	}
+	if !slices.Equal(sent, []string{"old", "new"}) {
+		t.Errorf("keys sent = %v, want old then new", sent)
+	}
+}
+
+func TestMappingsWithAKeyStillRefusedIsUnavailable(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer srv.Close()
+	c := testClient(t, srv.URL)
+	c.SetAPIKey("wrong")
+
+	if _, _, err := c.Mappings(context.Background()); err == nil {
+		t.Fatal("want an error while decoder ring refuses the key")
+	}
+	if hits.Load() != 2 {
+		t.Errorf("hits = %d, want 2: one retry with the key read again, no more", hits.Load())
+	}
+}
+
+func TestMappingsWithAFailingKeySourceIsUnavailable(t *testing.T) {
+	var hits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		w.Write([]byte(body))
+	}))
+	defer srv.Close()
+	c := testClient(t, srv.URL)
+	c.SetAPIKeySource(func(context.Context, bool) (string, error) {
+		return "", errors.New("AccessDeniedException")
+	})
+
+	if _, _, err := c.Mappings(context.Background()); err == nil {
+		t.Fatal("want an error when the key cannot be read")
+	}
+	if hits.Load() != 0 {
+		t.Errorf("hits = %d, want 0: nothing is sent to decoder ring without its key", hits.Load())
 	}
 }
