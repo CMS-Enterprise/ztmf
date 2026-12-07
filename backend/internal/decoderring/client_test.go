@@ -135,7 +135,8 @@ func TestMappingsCoolsDownAfterAFailure(t *testing.T) {
 
 	read()
 	up = false
-	if !read() || !read() {
+	first, second := read(), read()
+	if !first || !second {
 		t.Fatal("want the cached copy, marked stale, while decoder ring is down")
 	}
 	if hits.Load() != 2 {
