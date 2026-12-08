@@ -2,9 +2,10 @@
 // the dev account only. It does what the pr-env root and those workflows need
 // and nothing else: push and delete the PR images, keep pr/ state in the dev
 // state bucket, apply and destroy one pr-<repo>-<n> environment (its ECS
-// service, listener rule, target group, security group, Cognito pool, log
-// group, SSM parameters and two task roles), and record the main test image
-// tags. The workflows reach it through the repo-level PR_ENV_ROLEARN secret.
+// service, listener rule, target group, security group, Cognito pool and its
+// web ACL association, log group, SSM parameters and two task roles), and
+// record the main test image tags. The workflows reach it through the
+// repo-level PR_ENV_ROLEARN secret.
 //
 // Every pr-env resource is named or tagged for its environment: names start
 // with pr-, ztmf-pr- or ztmf_pr-, parameters sit under /ztmf/pr/, and the
@@ -400,6 +401,7 @@ resource "aws_iam_role_policy" "github_actions_pr_env" {
           "cognito-idp:AdminGetUser",
           "cognito-idp:AdminSetUserPassword",
           "cognito-idp:AdminUpdateUserAttributes",
+          "cognito-idp:AssociateWebACL",
           "cognito-idp:CreateUserPoolClient",
           "cognito-idp:CreateUserPoolDomain",
           "cognito-idp:DeleteUserPool",
@@ -407,7 +409,9 @@ resource "aws_iam_role_policy" "github_actions_pr_env" {
           "cognito-idp:DeleteUserPoolDomain",
           "cognito-idp:DescribeUserPool",
           "cognito-idp:DescribeUserPoolClient",
+          "cognito-idp:DisassociateWebACL",
           "cognito-idp:GetUserPoolMfaConfig",
+          "cognito-idp:GetWebACLForResource",
           "cognito-idp:ListTagsForResource",
           "cognito-idp:SetUserPoolMfaConfig",
           "cognito-idp:TagResource",
@@ -419,6 +423,29 @@ resource "aws_iam_role_policy" "github_actions_pr_env" {
         Condition = {
           StringLike = { "aws:ResourceTag/ztmf-pr-env" = "pr-*" }
         }
+      },
+      // The CMS regional baseline web ACL on each environment's pool. The
+      // root finds the ACL by name, which only ListWebACLs allows. IAM checks
+      // the association calls against both the ACL and the pool, and
+      // CognitoPools' tag condition keeps them to pr-env pools.
+      {
+        Sid      = "WafList"
+        Effect   = "Allow"
+        Action   = ["wafv2:ListWebACLs"]
+        Resource = ["*"]
+      },
+      {
+        Sid    = "WafPoolAssociation"
+        Effect = "Allow"
+        Action = [
+          "wafv2:AssociateWebACL",
+          "wafv2:DisassociateWebACL",
+          "wafv2:GetWebACLForResource",
+        ]
+        Resource = [
+          "arn:aws:wafv2:${local.pr_env_region}:${local.account_id}:regional/webacl/RegSamQuickACLEnforcingV2/*",
+          "arn:aws:cognito-idp:${local.pr_env_region}:${local.account_id}:userpool/*",
+        ]
       },
       {
         Sid    = "LogGroups"
