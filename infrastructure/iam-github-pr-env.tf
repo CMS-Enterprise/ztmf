@@ -371,7 +371,7 @@ resource "aws_iam_role_policy" "github_actions_pr_env" {
       // Cognito mode: one user pool per environment, with its client, domain
       // and seeded users. CreateUserPool and DescribeUserPoolDomain take no
       // resource-level permission; everything else needs the pool's
-      // ztmf-pr-env tag.
+      // ztmf-pr-env tag, except the web ACL calls in CognitoWebAcl.
       {
         Sid      = "CognitoNoResource"
         Effect   = "Allow"
@@ -401,7 +401,6 @@ resource "aws_iam_role_policy" "github_actions_pr_env" {
           "cognito-idp:AdminGetUser",
           "cognito-idp:AdminSetUserPassword",
           "cognito-idp:AdminUpdateUserAttributes",
-          "cognito-idp:AssociateWebACL",
           "cognito-idp:CreateUserPoolClient",
           "cognito-idp:CreateUserPoolDomain",
           "cognito-idp:DeleteUserPool",
@@ -409,9 +408,7 @@ resource "aws_iam_role_policy" "github_actions_pr_env" {
           "cognito-idp:DeleteUserPoolDomain",
           "cognito-idp:DescribeUserPool",
           "cognito-idp:DescribeUserPoolClient",
-          "cognito-idp:DisassociateWebACL",
           "cognito-idp:GetUserPoolMfaConfig",
-          "cognito-idp:GetWebACLForResource",
           "cognito-idp:ListTagsForResource",
           "cognito-idp:SetUserPoolMfaConfig",
           "cognito-idp:TagResource",
@@ -426,8 +423,8 @@ resource "aws_iam_role_policy" "github_actions_pr_env" {
       },
       // The CMS regional baseline web ACL on each environment's pool. The
       // root finds the ACL by name, which only ListWebACLs allows. IAM checks
-      // the association calls against both the ACL and the pool, and
-      // CognitoPools' tag condition keeps them to pr-env pools.
+      // AssociateWebACL against both the ACL and the pool, and
+      // DisassociateWebACL and GetWebACLForResource against the pool only.
       {
         Sid      = "WafList"
         Effect   = "Allow"
@@ -446,6 +443,22 @@ resource "aws_iam_role_policy" "github_actions_pr_env" {
           "arn:aws:wafv2:${local.pr_env_region}:${local.account_id}:regional/webacl/RegSamQuickACLEnforcingV2/*",
           "arn:aws:cognito-idp:${local.pr_env_region}:${local.account_id}:userpool/*",
         ]
+      },
+      // Cognito's own check on the web ACL calls. When WAF makes these calls
+      // for the role, Cognito does not match aws:ResourceTag even on a tagged
+      // pool, so they cannot sit in CognitoPools. Pool IDs are random, so
+      // userpool/* is as narrow as the resource gets. WafPoolAssociation
+      // keeps AssociateWebACL to the baseline ACL; DisassociateWebACL and
+      // GetWebACLForResource name no ACL and reach any pool in the account.
+      {
+        Sid    = "CognitoWebAcl"
+        Effect = "Allow"
+        Action = [
+          "cognito-idp:AssociateWebACL",
+          "cognito-idp:DisassociateWebACL",
+          "cognito-idp:GetWebACLForResource",
+        ]
+        Resource = ["arn:aws:cognito-idp:${local.pr_env_region}:${local.account_id}:userpool/*"]
       },
       {
         Sid    = "LogGroups"
