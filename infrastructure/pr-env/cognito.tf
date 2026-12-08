@@ -39,6 +39,22 @@ resource "aws_cognito_user_pool" "env" {
   deletion_protection = "INACTIVE"
 }
 
+// The hosted sign-in page is public, so the pool sits behind the CMS regional
+// baseline web ACL, the regional counterpart of the one CloudFront uses. CMS
+// cloud provides it in the account; this root only associates it, and
+// destroying the environment removes the association before the pool.
+data "aws_wafv2_web_acl" "regional" {
+  count = local.cognito ? 1 : 0
+  name  = "RegSamQuickACLEnforcingV2"
+  scope = "REGIONAL"
+}
+
+resource "aws_wafv2_web_acl_association" "cognito" {
+  count        = local.cognito ? 1 : 0
+  resource_arn = aws_cognito_user_pool.env[0].arn
+  web_acl_arn  = data.aws_wafv2_web_acl.regional[0].arn
+}
+
 // The domain prefix is global across AWS, so a random suffix keeps a rebuilt
 // environment from colliding with a prefix still held by a deleted pool.
 resource "random_id" "cognito_domain" {
