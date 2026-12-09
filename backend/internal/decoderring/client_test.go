@@ -5,7 +5,6 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -294,35 +293,7 @@ func TestMappingsAsksDecoderRingAtMostOncePerWindow(t *testing.T) {
 	}
 }
 
-func TestMappingsRereadsARefusedKeyOnce(t *testing.T) {
-	var sent []string
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		sent = append(sent, r.Header.Get(APIKeyHeader))
-		if r.Header.Get(APIKeyHeader) != "new" {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		w.Write([]byte(body))
-	}))
-	defer srv.Close()
-	c := testClient(t, srv.URL)
-	key := "old"
-	c.SetAPIKeySource(func(_ context.Context, reread bool) (string, error) {
-		if reread {
-			key = "new" // rotated since the last read
-		}
-		return key, nil
-	})
-
-	if _, _, err := c.Mappings(context.Background()); err != nil {
-		t.Fatalf("want the rotated key read and the request retried: %v", err)
-	}
-	if !slices.Equal(sent, []string{"old", "new"}) {
-		t.Errorf("keys sent = %v, want old then new", sent)
-	}
-}
-
-func TestMappingsWithAKeyStillRefusedIsUnavailable(t *testing.T) {
+func TestMappingsWithARefusedIdentityIsUnavailable(t *testing.T) {
 	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
@@ -330,17 +301,17 @@ func TestMappingsWithAKeyStillRefusedIsUnavailable(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := testClient(t, srv.URL)
-	c.SetAPIKey("wrong")
+	c.SetIdentity(func(context.Context) (string, error) { return "token", nil })
 
 	if _, _, err := c.Mappings(context.Background()); err == nil {
-		t.Fatal("want an error while decoder ring refuses the key")
+		t.Fatal("want an error while decoder ring refuses ZTMF's identity")
 	}
-	if hits.Load() != 2 {
-		t.Errorf("hits = %d, want 2: one retry with the key read again, no more", hits.Load())
+	if hits.Load() != 1 {
+		t.Errorf("hits = %d, want 1: nothing to retry with", hits.Load())
 	}
 }
 
-func TestMappingsWithAFailingKeySourceIsUnavailable(t *testing.T) {
+func TestMappingsWithAFailingIdentityIsUnavailable(t *testing.T) {
 	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		hits.Add(1)
@@ -348,14 +319,37 @@ func TestMappingsWithAFailingKeySourceIsUnavailable(t *testing.T) {
 	}))
 	defer srv.Close()
 	c := testClient(t, srv.URL)
-	c.SetAPIKeySource(func(context.Context, bool) (string, error) {
-		return "", errors.New("AccessDeniedException")
+	c.SetIdentity(func(context.Context) (string, error) {
+		return "", errors.New("no credentials")
 	})
 
 	if _, _, err := c.Mappings(context.Background()); err == nil {
-		t.Fatal("want an error when the key cannot be read")
+		t.Fatal("want an error when ZTMF can't sign its identity")
 	}
 	if hits.Load() != 0 {
-		t.Errorf("hits = %d, want 0: nothing is sent to decoder ring without its key", hits.Load())
+		t.Errorf("hits = %d, want 0: nothing is sent to decoder ring without an identity", hits.Load())
+	}
+}
+
+func TestDialAddrKeepsTheURLsHostForTLS(t *testing.T) {
+	var host string
+	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host = r.Host
+		w.Write([]byte(body))
+	}))
+	defer srv.Close()
+	// The test server's certificate names example.com; nothing resolves it here.
+	c, err := NewClient("https://example.com", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.http.Transport = srv.Client().Transport
+	c.SetDialAddr(srv.Listener.Addr().String())
+
+	if _, _, err := c.Mappings(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if host != "example.com" {
+		t.Errorf("Host = %q, want example.com", host)
 	}
 }

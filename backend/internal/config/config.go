@@ -107,12 +107,13 @@ type config struct {
 		NistPublicURL string `env:"DECODER_RING_NIST_PUBLIC_URL"`
 		// OpDiv codes; an empty value reads as unset, so the default holds.
 		ArsOpDivs []string `env:"DECODER_RING_ARS_OPDIVS" envDefault:"CMS" envSeparator:","`
-		// Shared secret decoder ring requires on its mappings route: the key itself
-		// locally, or deployed the Secrets Manager secret holding it, read on first use.
-		ArsAPIKey          string `env:"DECODER_RING_ARS_API_KEY"`
-		ArsAPIKeySecretID  string `env:"DECODER_RING_ARS_API_KEY_SECRET_ID"`
-		NistAPIKey         string `env:"DECODER_RING_NIST_API_KEY"`
-		NistAPIKeySecretID string `env:"DECODER_RING_NIST_API_KEY_SECRET_ID"`
+		// Deployed, mappings reads carry the API task role's identity, which decoder
+		// ring checks with STS. Off locally, where decoder ring checks none.
+		IAMAuth bool `env:"DECODER_RING_IAM_AUTH"`
+		// host:port to connect to instead of the URL's host, e.g. the PrivateLink
+		// endpoint; the URL's host still names decoder ring for TLS.
+		ArsDialAddr  string `env:"DECODER_RING_ARS_DIAL_ADDR"`
+		NistDialAddr string `env:"DECODER_RING_NIST_DIAL_ADDR"`
 	}
 	// SMTP config will be loaded from env vars if provided.
 	// If config secret is provided, struct field values will be overwritten by unmarshalling JSON from config secret value hence the pointer to struct

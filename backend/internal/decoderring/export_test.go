@@ -106,10 +106,10 @@ func TestExportRetriesABusyDecoderRingOnce(t *testing.T) {
 	}
 }
 
-func TestAPIKeyGoesOnMappingsOnly(t *testing.T) {
+func TestIdentityGoesOnMappingsOnly(t *testing.T) {
 	keys := map[string]string{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		keys[r.URL.Path] = r.Header.Get(APIKeyHeader)
+		keys[r.URL.Path] = r.Header.Get(IdentityHeader)
 		if r.URL.Path == "/api/v1/ztmm-mappings" {
 			w.Write([]byte(body))
 			return
@@ -118,7 +118,7 @@ func TestAPIKeyGoesOnMappingsOnly(t *testing.T) {
 	}))
 	defer srv.Close()
 	c, _ := NewClient(srv.URL, true)
-	c.SetAPIKey("s3cret")
+	c.SetIdentity(func(context.Context) (string, error) { return "token", nil })
 
 	if _, _, err := c.Mappings(context.Background()); err != nil {
 		t.Fatal(err)
@@ -126,7 +126,7 @@ func TestAPIKeyGoesOnMappingsOnly(t *testing.T) {
 	if _, err := c.Export(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if keys["/api/v1/ztmm-mappings"] != "s3cret" || keys["/api/export"] != "" {
-		t.Errorf("keys sent = %v, want the key on mappings only", keys)
+	if keys["/api/v1/ztmm-mappings"] != "token" || keys["/api/export"] != "" {
+		t.Errorf("identities sent = %v, want the identity on mappings only", keys)
 	}
 }

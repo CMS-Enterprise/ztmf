@@ -3,6 +3,7 @@ package controller
 import (
 	"context"
 	"log"
+	"net"
 	"net/http"
 	"slices"
 	"strings"
@@ -50,13 +51,17 @@ func decoderRingCatalogs() (ars, nist catalog) {
 		// Plain http only where decoder ring runs beside the API on one machine.
 		allowHTTP := cfg.IsLocalOrTest()
 		dr := cfg.DecoderRing
-		arsCatalog = newCatalog("ARS", dr.ArsURL, dr.ArsPublicURL, dr.ArsAPIKey, dr.ArsAPIKeySecretID, allowHTTP)
-		nistCatalog = newCatalog("NIST", dr.NistURL, dr.NistPublicURL, dr.NistAPIKey, dr.NistAPIKeySecretID, allowHTTP)
+		var identity decoderring.Identity
+		if dr.IAMAuth {
+			identity = decoderring.AWSIdentity()
+		}
+		arsCatalog = newCatalog("ARS", dr.ArsURL, dr.ArsPublicURL, dr.ArsDialAddr, identity, allowHTTP)
+		nistCatalog = newCatalog("NIST", dr.NistURL, dr.NistPublicURL, dr.NistDialAddr, identity, allowHTTP)
 	})
 	return arsCatalog, nistCatalog
 }
 
-func newCatalog(name, url, publicURL, apiKey, apiKeySecretID string, allowHTTP bool) catalog {
+func newCatalog(name, url, publicURL, dialAddr string, identity decoderring.Identity, allowHTTP bool) catalog {
 	if url == "" {
 		return catalog{}
 	}
@@ -65,10 +70,13 @@ func newCatalog(name, url, publicURL, apiKey, apiKeySecretID string, allowHTTP b
 		log.Printf("decoderring: %s catalog off: %v", name, err)
 		return catalog{}
 	}
-	if apiKeySecretID != "" {
-		client.SetAPIKeySource(decoderring.SecretAPIKey(apiKeySecretID))
-	} else {
-		client.SetAPIKey(apiKey)
+	client.SetIdentity(identity)
+	if dialAddr != "" {
+		if _, _, err := net.SplitHostPort(dialAddr); err != nil {
+			log.Printf("decoderring: %s catalog off: dial address %q is not host:port", name, dialAddr)
+			return catalog{}
+		}
+		client.SetDialAddr(dialAddr)
 	}
 	return catalog{source: client, exporter: client, publicURL: publicURL}
 }
