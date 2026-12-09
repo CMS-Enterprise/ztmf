@@ -460,14 +460,22 @@ frontend-env:
 	echo "   make frontend-env EMAIL=your.email@example.com"
 
 # Full stack development (backend + frontend)
-# Refresh the contract tests' copy of each catalog's response from running decoder rings.
+# Refresh the tests' copies of each catalog's responses from running decoder rings:
+# the mappings, the whole-catalog export, and decoder ring's own pick export of a
+# few functions' controls, which the trim tests compare ZTMF's trim against.
 decoder-ring-fixtures:
 	@for c in ars:$${DR_ARS_PORT:-3010} nist:$${DR_NIST_PORT:-3011}; do \
-		curl -sf "http://localhost:$${c#*:}/api/v1/ztmm-mappings" | \
+		dr="http://localhost:$${c#*:}"; \
+		json=backend/internal/decoderring/testdata/ztmm-mappings-$${c%%:*}.json; \
+		xl=backend/cmd/api/internal/spreadsheet/testdata/decoder-ring-export-$${c%%:*}; \
+		curl -sf "$$dr/api/v1/ztmm-mappings" | \
 		python3 -c 'import json,sys; json.dump(json.load(sys.stdin), sys.stdout, indent=1, sort_keys=True)' \
-		> backend/internal/decoderring/testdata/ztmm-mappings-$${c%%:*}.json || exit 1; \
+		> $$json || exit 1; \
+		picks=$$(python3 scripts/decoder-ring-fixture-picks.py $$json) || exit 1; \
+		curl -sf -o $$xl-all.xlsx "$$dr/api/export?format=xlsx" || exit 1; \
+		curl -sf -o $$xl.xlsx "$$dr/api/export?format=xlsx&enhancements=without&pick=$$picks" || exit 1; \
 	done
-	@echo "✅ Fixtures refreshed; run: cd backend && go test ./internal/decoderring ./cmd/api/internal/migrations"
+	@echo "✅ Fixtures refreshed; run: cd backend && go test ./internal/decoderring ./cmd/api/internal/migrations ./cmd/api/internal/spreadsheet"
 
 full-stack-up:
 	@echo "Starting ZTMF full stack development environment..."
