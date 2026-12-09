@@ -205,7 +205,7 @@ func writeQuestions(f *excelize.File, fl *filler, rows []ControlRow, controlRow 
 }
 
 // addAbout appends the system and its next level to the About sheet, styled as
-// decoder ring's rows, and corrects decoder ring's enhancements line for picks.
+// decoder ring's rows.
 func addAbout(f *excelize.File, c ControlsContext, rows []ControlRow) error {
 	about, err := f.GetRows(aboutSheet)
 	if err != nil {
@@ -214,14 +214,6 @@ func addAbout(f *excelize.File, c ControlsContext, rows []ControlRow) error {
 	heading, _ := f.GetCellStyle(aboutSheet, "A1")
 	label, _ := f.GetCellStyle(aboutSheet, "A2")
 	value, _ := f.GetCellStyle(aboutSheet, "B2")
-	for i, r := range about {
-		// Picked enhancements are included; "without" only skips the rest.
-		if len(r) > 1 && r[0] == "Enhancements" && r[1] == "Base controls only" {
-			if err := f.SetCellValue(aboutSheet, fmt.Sprintf("B%d", i+1), "Only the picked enhancements"); err != nil {
-				return err
-			}
-		}
-	}
 	at := len(about) + 2
 	if err := setCell(f, aboutSheet, "A", at, "From ZTMF", heading); err != nil {
 		return err

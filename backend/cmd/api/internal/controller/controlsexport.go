@@ -1,7 +1,6 @@
 package controller
 
 import (
-	"bytes"
 	"errors"
 	"fmt"
 	"log"
@@ -12,7 +11,6 @@ import (
 	"time"
 
 	"github.com/gorilla/mux"
-	"github.com/xuri/excelize/v2"
 
 	"github.com/CMS-Enterprise/ztmf/backend/cmd/api/internal/spreadsheet"
 	"github.com/CMS-Enterprise/ztmf/backend/internal/decoderring"
@@ -107,7 +105,7 @@ func ExportSystemControls(w http.ResponseWriter, r *http.Request) {
 		respond(w, r, nil, ErrNotFound)
 		return
 	}
-	body, err := cat.exporter.Export(ctx, picks)
+	body, err := cat.exporter.Export(ctx)
 	if errors.Is(err, decoderring.ErrRateLimited) {
 		respond(w, r, nil, ErrTooManyRequests)
 		return
@@ -117,7 +115,7 @@ func ExportSystemControls(w http.ResponseWriter, r *http.Request) {
 		respond(w, r, nil, ErrServiceUnavailable)
 		return
 	}
-	file, err := excelize.OpenReader(bytes.NewReader(body))
+	file, err := spreadsheet.OpenTrimmed(body, picks)
 	if err != nil {
 		log.Printf("ExportSystemControls: reading decoder ring's export: %v", err)
 		respond(w, r, nil, ErrServiceUnavailable)
@@ -174,7 +172,7 @@ func onlyFunction(answers []*model.Answer, functionID int32) []*model.Answer {
 }
 
 // controlRows lists each answered or applicable function's controls, in the
-// questionnaire's order, and the controls to ask decoder ring for.
+// questionnaire's order, and the controls to keep from decoder ring's export.
 func controlRows(answers []*model.Answer, links map[int32][]string, m *decoderring.Mappings, publicURL string, p *controlProfile) ([]spreadsheet.ControlRow, []string) {
 	var rows []spreadsheet.ControlRow
 	var picks []string

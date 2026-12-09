@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"golang.org/x/sync/singleflight"
-	"golang.org/x/time/rate"
 )
 
 // APIKeyHeader carries the shared secret decoder ring requires on its mappings route.
@@ -55,9 +54,6 @@ type Client struct {
 	apiKey  APIKey
 
 	exports exportCache
-	// Every user's exports reach decoder ring from one NAT address, so they
-	// share its per-address WAF limit; this keeps ZTMF under it.
-	exportLimit *rate.Limiter
 
 	// One fetch at a time: concurrent reads share it instead of each calling decoder ring.
 	flight singleflight.Group
@@ -110,9 +106,8 @@ func NewClient(baseURL string, allowHTTP bool) (*Client, error) {
 				return http.ErrUseLastResponse
 			},
 		},
-		now:         time.Now,
-		freshFor:    freshFor,
-		exportLimit: rate.NewLimiter(exportRate, exportBurst),
+		now:      time.Now,
+		freshFor: freshFor,
 	}, nil
 }
 

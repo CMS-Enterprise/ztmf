@@ -27,7 +27,7 @@ type mappingsSource interface {
 
 // controlsExporter is decoder ring's export, swapped in tests.
 type controlsExporter interface {
-	Export(ctx context.Context, picks []string) ([]byte, error)
+	Export(ctx context.Context) ([]byte, error)
 }
 
 // catalog is one decoder ring deployment: its client, nil when not configured,

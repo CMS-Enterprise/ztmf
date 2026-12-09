@@ -5,139 +5,123 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log"
 	"net/http"
-	"net/url"
 	"strconv"
-	"strings"
 	"sync"
 	"time"
-
-	"golang.org/x/time/rate"
 )
 
-// ErrRateLimited means ZTMF's share of decoder ring's export limit is spent for now.
+// ErrRateLimited means decoder ring is refusing exports for now and ZTMF has no copy to serve.
 var ErrRateLimited = errors.New("decoder ring export rate limited")
 
-// Decoder ring's WAF allows 100 exports per 5 minutes per address; ZTMF keeps to 60, 10 at once.
-const (
-	exportRate  = rate.Limit(60.0 / 300)
-	exportBurst = 10
-)
-
-// maxCachedExports bounds the cache: about one file per question plus a few
-// whole-system variants, so 10 MB at most; a whole-system export is about 230 KB.
-const maxCachedExports = 128
-
-// maxExportBytes caps an export; every mapped ARS control is about 230 KB.
+// maxExportBytes caps an export; the whole ARS catalog is about 400 KB.
 const maxExportBytes = 16 << 20
 
 // exportTimeout allows for decoder ring building the file, which its own route
 // bounds well under this.
 const exportTimeout = 30 * time.Second
 
-// Export returns decoder ring's xlsx export of exactly these controls, each
-// without its enhancements unless picked. A file is reused until the mappings
-// change, so systems whose answers pick the same controls share one call to
-// decoder ring per reseed. A busy decoder ring (429) is retried once, after the
-// wait it asks for, up to a few seconds.
-func (c *Client) Export(ctx context.Context, picks []string) ([]byte, error) {
-	c.mu.RLock()
-	etag := c.etag
-	c.mu.RUnlock()
-	key := strings.Join(picks, ",")
-	if body, ok := c.exports.get(etag, key); ok {
+// exportFreshFor is how long the cached catalog is used before asking decoder ring
+// whether it changed: a control edit or redeploy shows within it.
+const exportFreshFor = time.Minute
+
+// exportCache is decoder ring's whole-catalog export and its ETag. Callers must
+// not modify body.
+type exportCache struct {
+	mu        sync.Mutex
+	body      []byte
+	etag      string
+	checkedAt time.Time
+}
+
+// Export returns decoder ring's xlsx export of its whole catalog, which callers
+// trim to the controls they need. One file serves every system, revalidated
+// against decoder ring's ETag at most once per exportFreshFor. If decoder ring
+// can't be reached, the last good file is served.
+func (c *Client) Export(ctx context.Context) ([]byte, error) {
+	c.exports.mu.Lock()
+	body, etag, checkedAt := c.exports.body, c.exports.etag, c.exports.checkedAt
+	c.exports.mu.Unlock()
+	if body != nil && c.now().Before(checkedAt.Add(exportFreshFor)) {
 		return body, nil
 	}
-	if !c.exportLimit.Allow() {
-		return nil, ErrRateLimited
-	}
-	body, err := c.fetchExport(ctx, key)
+	v, err, _ := c.flight.Do("export", func() (any, error) {
+		return c.revalidateExport(context.WithoutCancel(ctx), body, etag)
+	})
 	if err != nil {
 		return nil, err
 	}
-	c.exports.put(etag, key, body)
-	return body, nil
+	return v.([]byte), nil
 }
 
-func (c *Client) fetchExport(ctx context.Context, picks string) ([]byte, error) {
-	q := url.Values{
-		"pick":         {picks},
-		"enhancements": {"without"},
-		"format":       {"xlsx"},
+// revalidateExport asks decoder ring for the catalog unless it still has etag. A
+// failure with a copy in hand serves the copy until the next window.
+func (c *Client) revalidateExport(ctx context.Context, body []byte, etag string) ([]byte, error) {
+	fresh, newEtag, err := c.fetchExport(ctx, etag)
+	c.exports.mu.Lock()
+	defer c.exports.mu.Unlock()
+	c.exports.checkedAt = c.now()
+	switch {
+	case err != nil && body != nil:
+		log.Printf("decoderring: serving last good export: %v", err)
+		return body, nil
+	case err != nil:
+		return nil, err
+	case fresh == nil: // 304
+		return body, nil
 	}
+	c.exports.body, c.exports.etag = fresh, newEtag
+	return fresh, nil
+}
+
+// fetchExport returns a nil body on a 304. A busy decoder ring (429) is retried
+// once, after the wait it asks for, up to a few seconds.
+func (c *Client) fetchExport(ctx context.Context, etag string) ([]byte, string, error) {
 	client := *c.http
 	client.Timeout = exportTimeout
 	for attempt := 0; ; attempt++ {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/export?"+q.Encode(), nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/export?format=xlsx", nil)
 		if err != nil {
-			return nil, err
+			return nil, "", err
+		}
+		if etag != "" {
+			req.Header.Set("If-None-Match", etag)
 		}
 		res, err := client.Do(req)
 		if err != nil {
-			return nil, err
+			return nil, "", err
 		}
 		if res.StatusCode == http.StatusTooManyRequests {
 			res.Body.Close()
 			if attempt > 0 {
-				return nil, ErrRateLimited
+				return nil, "", ErrRateLimited
 			}
 			if err := sleep(ctx, retryAfter(res.Header.Get("Retry-After"))); err != nil {
-				return nil, err
+				return nil, "", err
 			}
 			continue
 		}
 		defer res.Body.Close()
-		if res.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("decoder ring export answered %s", res.Status)
+		switch res.StatusCode {
+		case http.StatusNotModified:
+			if etag == "" {
+				return nil, "", fmt.Errorf("decoder ring answered 304 to an unconditional export")
+			}
+			return nil, etag, nil
+		case http.StatusOK:
+		default:
+			return nil, "", fmt.Errorf("decoder ring export answered %s", res.Status)
 		}
 		body, err := io.ReadAll(io.LimitReader(res.Body, maxExportBytes+1))
 		if err != nil {
-			return nil, fmt.Errorf("reading decoder ring export: %w", err)
+			return nil, "", fmt.Errorf("reading decoder ring export: %w", err)
 		}
 		if len(body) > maxExportBytes {
-			return nil, fmt.Errorf("decoder ring export exceeds %d bytes", maxExportBytes)
+			return nil, "", fmt.Errorf("decoder ring export exceeds %d bytes", maxExportBytes)
 		}
-		return body, nil
+		return body, res.Header.Get("ETag"), nil
 	}
-}
-
-// exportCache holds export files for one version of the mappings: a reseed
-// changes the ETag, which empties it. Callers must not modify a returned file.
-type exportCache struct {
-	mu    sync.Mutex
-	etag  string
-	files map[string][]byte
-	order []string
-}
-
-func (e *exportCache) get(etag, key string) ([]byte, bool) {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if etag == "" || etag != e.etag {
-		return nil, false
-	}
-	body, ok := e.files[key]
-	return body, ok
-}
-
-func (e *exportCache) put(etag, key string, body []byte) {
-	if etag == "" {
-		return
-	}
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if etag != e.etag {
-		e.etag, e.files, e.order = etag, map[string][]byte{}, nil
-	}
-	if _, ok := e.files[key]; ok {
-		return
-	}
-	if len(e.order) == maxCachedExports {
-		delete(e.files, e.order[0])
-		e.order = e.order[1:]
-	}
-	e.files[key] = body
-	e.order = append(e.order, key)
 }
 
 // retryAfter reads a Retry-After in seconds, held to 1-5.

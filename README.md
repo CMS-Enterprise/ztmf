@@ -89,7 +89,7 @@ Each question can list the security controls that decoder ring maps to its ZTMM 
 
 To see a change come through, edit decoder ring's seed source, run `make db-seed` there, and refresh ZTMF; the change shows within 15 seconds. With decoder ring stopped, ZTMF shows the last copy it fetched, or hides the controls if it has none.
 
-**Deployed:** ZTMF reaches decoder ring at its public hostname from its NAT address, which decoder ring's WAF allowlists, and sends the shared key on mappings reads (ztmf-misc#480). Exports are cached until the mappings change and kept under decoder ring's per-address export limit.
+**Deployed:** ZTMF reaches decoder ring at its public hostname from its NAT address, which decoder ring's WAF allowlists, and sends the shared key on mappings reads (ztmf-misc#480). Exports trim one cached copy of decoder ring's whole-catalog export, revalidated against its ETag at most once a minute.
 
 ## Architecture
 

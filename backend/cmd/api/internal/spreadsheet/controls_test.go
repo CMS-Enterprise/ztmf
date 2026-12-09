@@ -3,6 +3,7 @@ package spreadsheet
 import (
 	"bytes"
 	"fmt"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -13,12 +14,20 @@ import (
 func TestAddSystemControlsToDecoderRingsExports(t *testing.T) {
 	for _, catalog := range []string{"ars", "nist"} {
 		t.Run(catalog, func(t *testing.T) {
-			f, err := excelize.OpenFile("testdata/decoder-ring-export-" + catalog + ".xlsx")
+			pick, err := excelize.OpenFile("testdata/decoder-ring-export-" + catalog + ".xlsx")
+			if err != nil {
+				t.Fatal(err)
+			}
+			whole, err := os.ReadFile("testdata/decoder-ring-export-" + catalog + "-all.xlsx")
+			if err != nil {
+				t.Fatal(err)
+			}
+			f, err := OpenTrimmed(whole, picksOf(t, pick))
 			if err != nil {
 				t.Fatal(err)
 			}
 			rows := []ControlRow{
-				{Pillar: "Identity", Question: "Q1", Answer: "Initial", Control: "IA-02"},
+				{Pillar: "Identity", Question: "Q1", Answer: "Initial", Control: "AC-03"},
 				{Pillar: "Identity", Question: "Q1", Answer: "Initial", Control: "AC-02", Href: "http://dr.test/control/AC-02", NextLevel: true},
 			}
 			err = AddSystemControls(f, ControlsContext{System: "DS2", DataCall: "FY26", Fips: "Moderate", Exported: time.Date(2026, 11, 24, 16, 43, 0, 0, time.UTC)}, rows)
@@ -51,7 +60,7 @@ func TestAddSystemControlsToDecoderRingsExports(t *testing.T) {
 				t.Errorf("AC-02's next level = %q", v)
 			}
 			if v, _ := f.GetCellValue(questionsSheet, "K3"); v != "No" {
-				t.Errorf("IA-02's next level = %q, want No", v)
+				t.Errorf("AC-03's next level = %q, want No", v)
 			}
 			if !filled(t, f, questionsSheet, "A2") || filled(t, f, questionsSheet, "A3") {
 				t.Error("want the next-level row filled and the other not")
@@ -78,9 +87,9 @@ func TestAddSystemControlsToDecoderRingsExports(t *testing.T) {
 			if v, _ := f.GetCellValue(controlsSheet, fmt.Sprintf("%s%d", col, at)); v != "Yes" || !filled(t, f, controlsSheet, fmt.Sprintf("A%d", at)) {
 				t.Errorf("AC-02 on Controls: next level %q, filled %v", v, filled(t, f, controlsSheet, fmt.Sprintf("A%d", at)))
 			}
-			ia := controlsRowOf(t, f, "IA-02")
+			ia := controlsRowOf(t, f, "AC-03")
 			if v, _ := f.GetCellValue(controlsSheet, fmt.Sprintf("%s%d", col, ia)); v != "No" || filled(t, f, controlsSheet, fmt.Sprintf("A%d", ia)) {
-				t.Errorf("IA-02 on Controls: next level %q, want No and unfilled", v)
+				t.Errorf("AC-03 on Controls: next level %q, want No and unfilled", v)
 			}
 
 			about := map[string]string{}
