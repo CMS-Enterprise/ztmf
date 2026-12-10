@@ -26,7 +26,7 @@ func FindSystemOpDiv(ctx context.Context, fismaSystemID int32) (*SystemOpDiv, er
 	return queryRow(ctx, sqlb, pgx.RowToStructByName[SystemOpDiv])
 }
 
-// FindZtmmFunctionIDsByFunctions returns the ZTMM function ids (ztmf-misc#446)
+// FindZtmmFunctionIDsByFunctions returns the ZTMM function ids
 // linked to several functions in one query, through each one's lineage so a
 // link holds in every questionnaire version. Each known, visible function maps
 // to its ids (an empty list when it has none); unknown or hidden ones are left out.

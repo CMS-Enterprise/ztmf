@@ -9,8 +9,8 @@ import (
 	"testing"
 )
 
-// The fixtures are real /api/v1/ztmm-mappings responses from each catalog
-// (ztmf-misc#446), refreshed with `make decoder-ring-fixtures`. Decoder Ring
+// The fixtures are real /api/v1/ztmm-mappings responses from each catalog,
+// refreshed with `make decoder-ring-fixtures`. Decoder Ring
 // holds its side of this contract in its own consumer integration test.
 var catalogFixtures = map[string]string{
 	"cms-ars-5.2":    "testdata/ztmm-mappings-ars.json",

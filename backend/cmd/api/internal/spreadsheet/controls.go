@@ -8,7 +8,7 @@ import (
 	"github.com/xuri/excelize/v2"
 )
 
-// ControlRow is one of a question's decoder ring controls (ztmf-misc#446).
+// ControlRow is one of a question's decoder ring controls.
 type ControlRow struct {
 	Pillar, Question, Function, Answer string
 	AnswerMaturity, Target             string

@@ -1,4 +1,4 @@
-// Package decoderring reads decoder ring's control mappings (ztmf-misc#446).
+// Package decoderring reads decoder ring's control mappings.
 // Decoder ring is the source of truth; this keeps the last copy it served and
 // revalidates it at most once per freshFor, so a reseed shows within seconds and
 // an unchanged catalog costs a 304.

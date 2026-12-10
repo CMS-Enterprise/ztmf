@@ -4,7 +4,7 @@ func init() {
 	appendMigration(
 		"link function lineages to the ZTMM functions decoder ring maps controls to",
 		`
--- ztmf-misc#446. ZTMF stores only which CISA ZTMM function each of its functions
+-- ZTMF stores only which CISA ZTMM function each of its functions
 -- covers; decoder ring owns which controls map to that ZTMM function, and ZTMF
 -- reads them from it at request time. The id is decoder ring's ZTMMGuidance.id,
 -- which names the same function in its ARS and NIST catalogs, so this table does

@@ -1748,6 +1748,46 @@ tests:
     expect:
       status: 400
 
+  # Decoder ring controls: the test env sets no decoder ring URL.
+  - url: http://localhost:8080/api/v1/fismasystems/1001/controls?functionid=7001
+    method: GET
+    headers:
+      <<: *commonHeaders
+    expect:
+      status: 200
+      body:
+        json:
+          data:
+            status: "disabled"
+
+  - url: http://localhost:8080/api/v1/fismasystems/1001/controls
+    method: GET
+    headers:
+      <<: *commonHeaders
+    expect:
+      status: 400
+
+  - url: http://localhost:8080/api/v1/fismasystems/1005/controls?functionid=7001
+    method: GET
+    headers:
+      <<: *opDivAdminHeaders
+    expect:
+      status: 403
+
+  - url: http://localhost:8080/api/v1/fismasystems/1005/controls/export?datacallid=1
+    method: GET
+    headers:
+      <<: *opDivAdminHeaders
+    expect:
+      status: 403
+
+  - url: http://localhost:8080/api/v1/fismasystems/1001/controls/export?datacallid=1
+    method: GET
+    headers:
+      <<: *commonHeaders
+    expect:
+      status: 404
+
 
   # Functions Endpoints
   #

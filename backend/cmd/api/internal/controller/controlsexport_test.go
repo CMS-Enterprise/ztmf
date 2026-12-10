@@ -46,6 +46,13 @@ func TestIsNextLevelMatchesTheUI(t *testing.T) {
 	if got := next(controls, controlProfile{level: "High", hva: &no}, 3); !slices.Equal(got, []string{"OPT"}) {
 		t.Errorf("High answered 3: %v, want OPT", got)
 	}
+	yes := true
+	if got := next(controls, controlProfile{level: "Low", hva: &yes}, 2); !slices.Equal(got, []string{"ADV", "OPT"}) {
+		t.Errorf("Low HVA answered 2: %v, want ADV OPT (an HVA targets Optimal)", got)
+	}
+	if got := targetFor(controlProfile{level: "Low", hva: &yes}); got != 4 {
+		t.Errorf("Low HVA target: %d, want 4", got)
+	}
 	unsure := []decoderring.Control{ctl("PRIVACY", []string{"INITIAL"}, "Privacy"), ctl("HVA", []string{"INITIAL"}, "HVA")}
 	if got := next(unsure, controlProfile{level: "Low", hva: unrecorded}, 1); got != nil {
 		t.Errorf("unknown need: %v, want none", got)

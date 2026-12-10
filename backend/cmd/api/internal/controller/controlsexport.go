@@ -206,7 +206,7 @@ func controlRows(answers []*model.Answer, links map[int32][]string, m *decoderri
 				Href:           c.Href,
 			}
 			if p != nil {
-				row.Target = maturityName(maturityTargets[p.level])
+				row.Target = maturityName(targetFor(*p))
 				row.Required = map[string]string{"required": "Yes", "not-required": "No", "unknown": "Depends (HVA or PII)"}[requirementFor(c.Baselines, *p)]
 				row.NextLevel = a.Score != nil && isNextLevel(c.Control, *p, *a.Score)
 			}
@@ -250,6 +250,14 @@ func requirementFor(baselines []string, p controlProfile) string {
 // maturityTargets is the maturity each FIPS level expects, as maturityTargetFor in the UI.
 var maturityTargets = map[string]int{"Low": 2, "Moderate": 3, "High": 4}
 
+// targetFor is the system's target maturity: Optimal for an HVA, whatever its level.
+func targetFor(p controlProfile) int {
+	if p.hva != nil && *p.hva {
+		return 4
+	}
+	return maturityTargets[p.level]
+}
+
 var maturityScores = map[string]int{"TRADITIONAL": 1, "INITIAL": 2, "ADVANCED": 3, "OPTIMAL": 4}
 
 // maturityName is a 1-4 score's maturity, e.g. 3 is Advanced.
@@ -267,7 +275,7 @@ func isNextLevel(c decoderring.Control, p controlProfile, score int) bool {
 	if requirementFor(c.Baselines, p) != "required" {
 		return false
 	}
-	target := maturityTargets[p.level]
+	target := targetFor(p)
 	return slices.ContainsFunc(c.Maturities, func(m string) bool {
 		s := maturityScores[m]
 		return s > score && s <= target

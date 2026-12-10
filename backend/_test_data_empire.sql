@@ -2831,7 +2831,7 @@ SELECT v.userid, v.action, v.resource, v.createdat, v.payload FROM (VALUES
 ) AS v(userid, action, resource, createdat, payload)
 CROSS JOIN demo_seed_gate g WHERE g.fresh;
 
--- ZTMM links (ztmf-misc#446): the fictional function names match nothing 0073
+-- ZTMM links: the fictional function names match nothing 0073
 -- seeds, so link the per-edition questions' functions here for the decoder ring demo.
 INSERT INTO public.function_ztmm_links (root_functionid, ztmm_function_id)
 SELECT DISTINCT f.root_functionid, v.ztmm_function_id

@@ -10,7 +10,7 @@ API_PORT ?= 8080
 # (e.g. impl sets 54322) so dev and impl can run side by side without colliding
 # on the published host port. Container isolation is handled by COMPOSE_PROJECT_NAME.
 DB_PORT ?= 54321
-# Decoder ring (ztmf-misc#446): one deployment per catalog, CMS ARS for the
+# Decoder ring: one deployment per catalog, CMS ARS for the
 # OpDivs in DECODER_RING_ARS_OPDIVS and NIST SP 800-53 for the rest, each run
 # locally with decoder ring's `make dev DEV_APP_PORT=…`. The API container
 # reaches them through the host; browsers open links on localhost.
@@ -191,7 +191,7 @@ backend/dev.compose.env:
 	@echo "PORT=$(API_PORT)" >> backend/dev.compose.env
 	@echo "ENVIRONMENT=local" >> backend/dev.compose.env
 	@echo "" >> backend/dev.compose.env
-	@echo "# decoder ring controls on questions (ztmf-misc#446); unreachable is fine" >> backend/dev.compose.env
+	@echo "# decoder ring controls on questions; unreachable is fine" >> backend/dev.compose.env
 	@echo "DECODER_RING_ARS_URL=$(DECODER_RING_ARS_URL)" >> backend/dev.compose.env
 	@echo "DECODER_RING_ARS_PUBLIC_URL=$(DECODER_RING_ARS_PUBLIC_URL)" >> backend/dev.compose.env
 	@echo "DECODER_RING_NIST_URL=$(DECODER_RING_NIST_URL)" >> backend/dev.compose.env
