@@ -12,14 +12,14 @@ import (
 
 // The whole catalog trimmed to a pick export's picks matches that export.
 func TestOpenTrimmedMatchesDecoderRingsPickExport(t *testing.T) {
-	for _, catalog := range []string{"ars", "nist"} {
+	for _, catalog := range catalogs {
 		t.Run(catalog, func(t *testing.T) {
-			want, err := excelize.OpenFile("testdata/decoder-ring-export-" + catalog + ".xlsx")
+			want, err := excelize.OpenFile(fixture(t, catalog, ""))
 			if err != nil {
 				t.Fatal(err)
 			}
 			picks := picksOf(t, want)
-			whole, err := os.ReadFile("testdata/decoder-ring-export-" + catalog + "-all.xlsx")
+			whole, err := os.ReadFile(fixture(t, catalog, "-all"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -88,14 +88,28 @@ func TestTrimSheetRefusesPartsItCannotRenumber(t *testing.T) {
 }
 
 func TestRemoveRowsMatchesTheFastPath(t *testing.T) {
-	whole, _ := os.ReadFile("testdata/decoder-ring-export-ars-all.xlsx")
+	whole, _ := os.ReadFile(fixture(t, "nist", "-all"))
 	f, _ := excelize.OpenReader(bytes.NewReader(whole))
-	if err := removeRows(f, map[string][]int{"Parameters": {1, 2, 3}}); err != nil {
+	if err := removeRows(f, map[string][]int{"Frequency": {1, 2, 3}}); err != nil {
 		t.Fatal(err)
 	}
-	if rows, _ := f.GetRows("Parameters"); len(rows) != 3 {
-		t.Errorf("Parameters has %d rows, want 3", len(rows))
+	if rows, _ := f.GetRows("Frequency"); len(rows) != 3 {
+		t.Errorf("Frequency has %d rows, want 3", len(rows))
 	}
+}
+
+// catalogs are the decoder ring catalogs these tests run against. Only NIST's
+// fixtures are committed; ARS's come from `make decoder-ring-fixtures` and stay local.
+var catalogs = []string{"ars", "nist"}
+
+// fixture is a decoder ring export's path, skipping the test when it isn't on disk.
+func fixture(t *testing.T, catalog, suffix string) string {
+	t.Helper()
+	p := "testdata/decoder-ring-export-" + catalog + suffix + ".xlsx"
+	if _, err := os.Stat(p); err != nil {
+		t.Skipf("%s: run make decoder-ring-fixtures", p)
+	}
+	return p
 }
 
 func picksOf(t *testing.T, f *excelize.File) []string {

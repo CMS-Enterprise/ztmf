@@ -475,7 +475,7 @@ decoder-ring-fixtures:
 		curl -sf -o $$xl-all.xlsx "$$dr/api/export?format=xlsx" || exit 1; \
 		curl -sf -o $$xl.xlsx "$$dr/api/export?format=xlsx&enhancements=without&pick=$$picks" || exit 1; \
 	done
-	@echo "✅ Fixtures refreshed; run: cd backend && go test ./internal/decoderring ./cmd/api/internal/migrations ./cmd/api/internal/spreadsheet"
+	@echo "✅ Fixtures refreshed (ARS's are gitignored and stay local); run: cd backend && go test ./internal/decoderring ./cmd/api/internal/migrations ./cmd/api/internal/spreadsheet"
 
 full-stack-up:
 	@echo "Starting ZTMF full stack development environment..."

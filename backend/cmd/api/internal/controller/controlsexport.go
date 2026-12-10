@@ -139,10 +139,23 @@ func ExportSystemControls(w http.ResponseWriter, r *http.Request) {
 		respond(w, r, nil, err)
 		return
 	}
+	// The page shows decoder ring's links only to users who can reach it; so does the file.
+	withLinks := cat.publicURL != ""
+	if !withLinks {
+		if err := spreadsheet.RemoveDecoderRingLinks(file); err != nil {
+			respond(w, r, nil, err)
+			return
+		}
+	}
+	out, err := spreadsheet.Write(file, withLinks)
+	if err != nil {
+		respond(w, r, nil, err)
+		return
+	}
 	// Unquoted, as the datacall export's: the UI splits the header on filename=.
 	w.Header().Set("Content-Disposition", "attachment; filename="+exportFileName(sys.FismaAcronym, function, dataCall.DataCall))
 	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	if err := file.Write(w); err != nil {
+	if _, err := w.Write(out); err != nil {
 		log.Printf("ExportSystemControls: writing xlsx (fismasystemid=%d): %v", systemID, err)
 	}
 }

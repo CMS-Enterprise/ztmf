@@ -78,7 +78,7 @@ curl -H "Authorization: TOKEN" \
 1. **Start Environment**: `make dev-setup`
 2. **Code Changes**: Edit Go files - the container automatically rebuilds
 3. **Database Changes**: Modify migrations, restart with `make dev-down && make dev-up`
-4. **Run Tests**: `emberfall ./backend/emberfall_tests.yml`
+4. **Run Tests**: `make test-e2e`. To run `emberfall ./backend/emberfall_tests.yml` against this stack instead, unset the `DECODER_RING_*` URLs in `backend/dev.compose.env` first: the decoder ring checks expect none configured.
 5. **Clean Up**: `make dev-down` or `make clean`
 
 ### Decoder Ring Controls (local)

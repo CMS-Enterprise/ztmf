@@ -10,8 +10,9 @@ import (
 )
 
 // The fixtures are real /api/v1/ztmm-mappings responses from each catalog,
-// refreshed with `make decoder-ring-fixtures`. Decoder Ring
-// holds its side of this contract in its own consumer integration test.
+// refreshed with `make decoder-ring-fixtures`. Only NIST's is committed; ARS's
+// stays local. Decoder Ring holds its side of this contract in its own
+// consumer integration test.
 var catalogFixtures = map[string]string{
 	"cms-ars-5.2":    "testdata/ztmm-mappings-ars.json",
 	"nist-800-53-r5": "testdata/ztmm-mappings-nist.json",
@@ -23,6 +24,9 @@ func TestClientReadsEachCatalogsResponse(t *testing.T) {
 	for catalogKey, path := range catalogFixtures {
 		t.Run(catalogKey, func(t *testing.T) {
 			body, err := os.ReadFile(path)
+			if os.IsNotExist(err) {
+				t.Skipf("%s: run make decoder-ring-fixtures", path)
+			}
 			if err != nil {
 				t.Fatal(err)
 			}

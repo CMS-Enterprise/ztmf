@@ -31,8 +31,8 @@ func controlsFor(src mappingsSource, publicURL string, ztmmIDs []string) (System
 func TestFunctionControlsMergesFunctions(t *testing.T) {
 	parent := "AC-02"
 	src := fakeMappings{m: &decoderring.Mappings{
-		CatalogKey:   "cms-ars-5.2",
-		CatalogLabel: "CMS ARS 5.2",
+		CatalogKey:   "test-catalog",
+		CatalogLabel: "Test catalog",
 		Functions: map[string][]decoderring.Control{
 			"identity.access-management": {
 				{ControlNumber: "AC-02(01)", Title: "Automated Account Management", ParentControlNumber: &parent, Maturities: []string{"ADVANCED"}},
@@ -47,7 +47,7 @@ func TestFunctionControlsMergesFunctions(t *testing.T) {
 
 	read, got := controlsFor(src, "http://dr.test", []string{"identity.access-management", "identity.risk-assessments"})
 
-	if read.Status != "ok" || read.CatalogLabel != "CMS ARS 5.2" || read.PublicURL != "http://dr.test" {
+	if read.Status != "ok" || read.CatalogLabel != "Test catalog" || read.PublicURL != "http://dr.test" {
 		t.Fatalf("status=%q label=%q publicUrl=%q", read.Status, read.CatalogLabel, read.PublicURL)
 	}
 	if len(got.Controls) != 2 || got.Controls[0].ControlNumber != "AC-02" || got.Controls[1].ControlNumber != "AC-02(01)" {

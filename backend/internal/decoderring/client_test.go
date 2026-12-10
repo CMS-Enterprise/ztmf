@@ -24,7 +24,7 @@ func testClient(t *testing.T, url string) *Client {
 	return c
 }
 
-const body = `{"catalogKey":"cms-ars-5.2","catalogLabel":"CMS ARS 5.2","functions":{"data.logging":[{"controlNumber":"AU-02","oscalId":"au-2","title":"Event Logging","parentControlNumber":null,"maturities":["INITIAL"]}]}}`
+const body = `{"catalogKey":"test-catalog","catalogLabel":"Test catalog","functions":{"data.logging":[{"controlNumber":"AU-02","oscalId":"au-2","title":"Event Logging","parentControlNumber":null,"maturities":["INITIAL"]}]}}`
 
 func TestMappingsRevalidatesWithETag(t *testing.T) {
 	var conditional atomic.Int32

@@ -12,13 +12,13 @@ import (
 )
 
 func TestAddSystemControlsToDecoderRingsExports(t *testing.T) {
-	for _, catalog := range []string{"ars", "nist"} {
+	for _, catalog := range catalogs {
 		t.Run(catalog, func(t *testing.T) {
-			pick, err := excelize.OpenFile("testdata/decoder-ring-export-" + catalog + ".xlsx")
+			pick, err := excelize.OpenFile(fixture(t, catalog, ""))
 			if err != nil {
 				t.Fatal(err)
 			}
-			whole, err := os.ReadFile("testdata/decoder-ring-export-" + catalog + "-all.xlsx")
+			whole, err := os.ReadFile(fixture(t, catalog, "-all"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -155,7 +155,7 @@ func filled(t *testing.T, f *excelize.File, sheet, cell string) bool {
 }
 
 func TestAddSystemControlsForOneQuestion(t *testing.T) {
-	f, err := excelize.OpenFile("testdata/decoder-ring-export-ars.xlsx")
+	f, err := excelize.OpenFile(fixture(t, "nist", ""))
 	if err != nil {
 		t.Fatal(err)
 	}

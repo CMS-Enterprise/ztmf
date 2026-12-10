@@ -43,7 +43,10 @@ func TestFunctionZtmmLinksMatchDecoderRing(t *testing.T) {
 		return missing
 	}
 
-	assert.Empty(t, missingFrom("../../../../internal/decoderring/testdata/ztmm-mappings-ars.json"), "ARS must have every linked function")
+	// ARS's fixture stays local (make decoder-ring-fixtures), so this half runs only where it is.
+	if ars := "../../../../internal/decoderring/testdata/ztmm-mappings-ars.json"; fileExists(ars) {
+		assert.Empty(t, missingFrom(ars), "ARS must have every linked function")
+	}
 	assert.Equal(t, []string{
 		"applications.governance-and-enforcement-capability",
 		"cross-cutting.automation-and-orchestration",
@@ -55,4 +58,9 @@ func TestFunctionZtmmLinksMatchDecoderRing(t *testing.T) {
 		"identity.governance-and-enforcement-capability",
 		"networks.governance-and-enforcement-capability",
 	}, missingFrom("../../../../internal/decoderring/testdata/ztmm-mappings-nist.json"), "NIST may lack only what CISA's mapping does not cover")
+}
+
+func fileExists(path string) bool {
+	_, err := os.Stat(path)
+	return err == nil
 }

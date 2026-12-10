@@ -310,3 +310,29 @@ func describePicks(f *excelize.File, picks []string, controls int) error {
 	}
 	return nil
 }
+
+// RemoveDecoderRingLinks takes decoder ring's addresses out of its sheets, for a
+// user who can't reach it: the Controls sheet's Link column and About's link to
+// the export in the app. Write without links drops the hyperlinks themselves.
+func RemoveDecoderRingLinks(f *excelize.File) error {
+	if rows, err := f.GetRows(controlsSheet); err == nil {
+		if h := headerRow(rows); h >= 0 {
+			if i := slices.Index(rows[h], "Link"); i >= 0 {
+				col, _ := excelize.ColumnNumberToName(i + 1)
+				if err := f.RemoveCol(controlsSheet, col); err != nil {
+					return err
+				}
+			}
+		}
+	}
+	about, err := f.GetRows(aboutSheet)
+	if err != nil {
+		return nil // no About sheet
+	}
+	for i, r := range about {
+		if len(r) > 0 && r[0] == "Open this export in the app" {
+			return f.RemoveRow(aboutSheet, i+1)
+		}
+	}
+	return nil
+}
