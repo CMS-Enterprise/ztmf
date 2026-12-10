@@ -75,6 +75,10 @@ func Handler() http.Handler {
 
 	// TODO: deprecate this in favor of non-nested URIs
 	router.HandleFunc("/api/v1/fismasystems/{fismasystemid:[0-9]+}/questions", controller.ListFismaSystemQuestions).Methods("GET")
+	router.HandleFunc("/api/v1/fismasystems/{fismasystemid:[0-9]+}/controls", controller.ListSystemControls).Methods("GET")
+	// Per user: each export trims decoder ring's whole catalog, which costs the API real work.
+	exportLimiter := auth.NewRateLimiter(rate.Every(6*time.Second), 10, 10*time.Minute)
+	router.Handle("/api/v1/fismasystems/{fismasystemid:[0-9]+}/controls/export", exportLimiter.MiddlewareBy(auth.UserKey)(http.HandlerFunc(controller.ExportSystemControls))).Methods("GET")
 
 	// The options are the 1-4 scoring scale every answer points at. Create is
 	// nested so the owning function comes from the path; update is flat because

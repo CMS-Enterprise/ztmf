@@ -1,12 +1,15 @@
 package auth
 
 import (
+	"math"
 	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
 
+	"github.com/CMS-Enterprise/ztmf/backend/internal/model"
 	"golang.org/x/time/rate"
 )
 
@@ -79,14 +82,35 @@ func (rl *RateLimiter) cleanup(now time.Time) {
 // Middleware rejects requests from a client IP that has exceeded its bucket with
 // 429 Too Many Requests and a Retry-After hint.
 func (rl *RateLimiter) Middleware(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !rl.limiterFor(clientIP(r)).Allow() {
-			w.Header().Set("Retry-After", "1")
-			http.Error(w, "too many requests", http.StatusTooManyRequests)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
+	return rl.MiddlewareBy(clientIP)(next)
+}
+
+// MiddlewareBy is Middleware with requests bucketed by key, e.g. UserKey.
+func (rl *RateLimiter) MiddlewareBy(key func(*http.Request) string) func(http.Handler) http.Handler {
+	// Retry-After: the seconds one token takes to refill, at least 1.
+	retryAfter := "1"
+	if rl.r > 0 && rl.r < 1 {
+		retryAfter = strconv.Itoa(int(math.Ceil(1 / float64(rl.r))))
+	}
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if !rl.limiterFor(key(r)).Allow() {
+				w.Header().Set("Retry-After", retryAfter)
+				http.Error(w, "too many requests", http.StatusTooManyRequests)
+				return
+			}
+			next.ServeHTTP(w, r)
+		})
+	}
+}
+
+// UserKey buckets by the signed-in user, for routes behind auth.Middleware;
+// by client IP should there be none.
+func UserKey(r *http.Request) string {
+	if u := model.UserFromContext(r.Context()); u != nil {
+		return "user:" + u.UserID
+	}
+	return "ip:" + clientIP(r)
 }
 
 // clientIP derives a best-effort client identifier for rate-limiting. Behind

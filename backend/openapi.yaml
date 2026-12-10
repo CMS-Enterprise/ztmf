@@ -14,9 +14,80 @@ components:
         notes:
           type: string
       type: object
+    controller.FunctionControl:
+      properties:
+        baselines:
+          description: |-
+            Catalog baselines the control is in: Low, Moderate, High and HVA or
+            Supplemental for ARS; Low, Moderate, High and Privacy for NIST. Empty when
+            the control is in none.
+          items:
+            type: string
+          type: array
+          uniqueItems: false
+        controlNumber:
+          type: string
+        designation:
+          description: CISA's KEY, SUPPORTING or INFORMATIVE; only catalogs with CISA's
+            mapping (NIST) carry it.
+          type: string
+        href:
+          description: Empty when the catalog's public URL is unset.
+          type: string
+        ifApplicable:
+          description: 'CISA marks it If Applicable: it counts only where relevant
+            to the system''s scope.'
+          type: boolean
+        maturities:
+          items:
+            type: string
+          type: array
+          uniqueItems: false
+        oscalId:
+          type: string
+        parentControlNumber:
+          type: string
+        title:
+          type: string
+      type: object
+    controller.FunctionControls:
+      properties:
+        controls:
+          items:
+            $ref: '#/components/schemas/controller.FunctionControl'
+          type: array
+          uniqueItems: false
+        notInCatalog:
+          description: |-
+            The function is linked to ZTMM functions, but this catalog maps none of
+            them (NIST has no Governance, cross-cutting or Data Logging functions).
+          type: boolean
+      type: object
     controller.ReactivateRequest:
       properties:
         notes:
+          type: string
+      type: object
+    controller.SystemControls:
+      properties:
+        catalogKey:
+          type: string
+        catalogLabel:
+          type: string
+        functions:
+          additionalProperties:
+            $ref: '#/components/schemas/controller.FunctionControls'
+          description: Keyed by functionid. A function that is unknown or hidden is
+            left out.
+          type: object
+        publicUrl:
+          description: The catalog's Decoder Ring as browsers reach it, for links
+            the UI builds (its export).
+          type: string
+        status:
+          description: |-
+            ok, stale (decoder ring unreachable; its last good copy), unavailable
+            (unreachable and nothing cached) or disabled (the system's catalog has no URL).
           type: string
       type: object
     controller.addDelegateBody:
@@ -219,6 +290,13 @@ components:
             type: string
           type: array
           uniqueItems: false
+        error:
+          type: string
+      type: object
+    controller.apiResponse-controller_SystemControls:
+      properties:
+        data:
+          $ref: '#/components/schemas/controller.SystemControls'
         error:
           type: string
       type: object
@@ -2011,6 +2089,120 @@ paths:
       security:
       - bearerAuth: []
       summary: Create or update a FISMA system
+      tags:
+      - fismasystems
+  /fismasystems/{fismasystemid}/controls:
+    get:
+      parameters:
+      - description: 'System; its OpDiv picks the catalog: CMS ARS for the OpDivs
+          configured for it, NIST SP 800-53 otherwise'
+        in: path
+        name: fismasystemid
+        required: true
+        schema:
+          type: integer
+      - description: Functions to list, repeated (at most 200)
+        in: query
+        name: functionid
+        required: true
+        schema:
+          items:
+            type: integer
+          type: array
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/controller.apiResponse-controller_SystemControls'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/controller.apiResponse-any'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/controller.apiResponse-any'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/controller.apiResponse-any'
+          description: Not Found
+      security:
+      - bearerAuth: []
+      summary: List the decoder ring controls mapped to several of a system's functions
+      tags:
+      - fismasystems
+  /fismasystems/{fismasystemid}/controls/export:
+    get:
+      description: Decoder ring's xlsx export of every control mapped to the system's
+        questions, with a ZTMF questions sheet listing each question's controls and
+        the next-level ones filled.
+      parameters:
+      - description: System; its OpDiv picks the catalog
+        in: path
+        name: fismasystemid
+        required: true
+        schema:
+          type: integer
+      - description: Data call whose answers set the next level
+        in: query
+        name: datacallid
+        required: true
+        schema:
+          type: integer
+      - description: Only this question's function
+        in: query
+        name: functionid
+        schema:
+          type: integer
+      responses:
+        "200":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                format: binary
+                type: string
+          description: OK
+        "400":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                $ref: '#/components/schemas/controller.apiResponse-any'
+          description: Bad Request
+        "403":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                $ref: '#/components/schemas/controller.apiResponse-any'
+          description: Forbidden
+        "404":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                $ref: '#/components/schemas/controller.apiResponse-any'
+          description: Not Found
+        "429":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                $ref: '#/components/schemas/controller.apiResponse-any'
+          description: Too many exports; try again shortly
+        "503":
+          content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                $ref: '#/components/schemas/controller.apiResponse-any'
+          description: Service Unavailable
+      security:
+      - bearerAuth: []
+      summary: Export a system's controls for its questions, from decoder ring
       tags:
       - fismasystems
   /fismasystems/{fismasystemid}/datacalls:

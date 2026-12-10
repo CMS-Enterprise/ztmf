@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/CMS-Enterprise/ztmf/backend/internal/model"
 	"github.com/stretchr/testify/assert"
 	"golang.org/x/time/rate"
 )
@@ -73,4 +74,27 @@ func TestClientIP(t *testing.T) {
 			assert.Equal(t, tt.want, clientIP(r))
 		})
 	}
+}
+
+func TestRateLimiter_ByUser(t *testing.T) {
+	rl := NewRateLimiter(rate.Every(6*time.Second), 1, time.Minute)
+	h := rl.MiddlewareBy(UserKey)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+
+	call := func(userID string) *httptest.ResponseRecorder {
+		r := httptest.NewRequest("GET", "/api/v1/fismasystems/1/controls/export", nil)
+		// One shared address: the bucket must follow the user, not the IP.
+		r.Header.Set("X-Forwarded-For", "203.0.113.7")
+		r = r.WithContext(model.UserToContext(r.Context(), &model.User{UserID: userID}))
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		return w
+	}
+
+	assert.Equal(t, http.StatusOK, call("alice").Code)
+	limited := call("alice")
+	assert.Equal(t, http.StatusTooManyRequests, limited.Code)
+	assert.Equal(t, "6", limited.Header().Get("Retry-After"))
+	assert.Equal(t, http.StatusOK, call("bob").Code)
 }
