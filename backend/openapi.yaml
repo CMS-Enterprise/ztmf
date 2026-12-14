@@ -80,6 +80,8 @@ components:
           description: Keyed by functionid. A function that is unknown or hidden is
             left out.
           type: object
+        profile:
+          $ref: '#/components/schemas/controller.SystemProfile'
         publicUrl:
           description: The catalog's Decoder Ring as browsers reach it, for links
             the UI builds (its export).
@@ -88,6 +90,19 @@ components:
           description: |-
             ok, stale (decoder ring unreachable; its last good copy), unavailable
             (unreachable and nothing cached) or disabled (the system's catalog has no URL).
+          type: string
+      type: object
+    controller.SystemProfile:
+      description: What the controls are marked against; null when the system has
+        no FIPS level.
+      properties:
+        hva:
+          type: boolean
+        level:
+          type: string
+        source:
+          description: 'system: the system record''s level. insights: the record has
+            none, so the Insights pipeline''s.'
           type: string
       type: object
     controller.addDelegateBody:

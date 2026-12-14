@@ -230,6 +230,8 @@ type SystemControls struct {
 	PublicURL string `json:"publicUrl,omitempty"`
 	// Keyed by functionid. A function that is unknown or hidden is left out.
 	Functions map[int32]FunctionControls `json:"functions"`
+	// What the controls are marked against; null when the system has no FIPS level.
+	Profile *SystemProfile `json:"profile"`
 }
 
 type FunctionControls struct {
@@ -283,9 +285,15 @@ func ListSystemControls(w http.ResponseWriter, r *http.Request) {
 		respond(w, r, nil, err)
 		return
 	}
+	sys, err := model.FindFismaSystem(r.Context(), model.FindFismaSystemsInput{FismaSystemID: &systemID})
+	if err != nil {
+		respond(w, r, nil, err)
+		return
+	}
 	out, m := readMappings(r.Context(), cat.source, cat.publicURL)
 	for functionID, ztmmIDs := range links {
 		out.Functions[functionID] = functionControls(m, cat.publicURL, ztmmIDs)
 	}
+	out.Profile = systemProfileJSON(systemProfile(r.Context(), sys))
 	respond(w, r, out, nil)
 }

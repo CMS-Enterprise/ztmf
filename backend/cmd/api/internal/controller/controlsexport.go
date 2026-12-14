@@ -99,7 +99,7 @@ func ExportSystemControls(w http.ResponseWriter, r *http.Request) {
 		respond(w, r, nil, ErrServiceUnavailable)
 		return
 	}
-	profile := profileFor(sys.FIPS, sys.HVA)
+	profile, source := systemProfile(ctx, sys)
 	rows, picks := controlRows(answers, links, m, cat.publicURL, profile)
 	if len(picks) == 0 {
 		respond(w, r, nil, ErrNotFound)
@@ -126,6 +126,9 @@ func ExportSystemControls(w http.ResponseWriter, r *http.Request) {
 		fips = profile.level
 		if profile.hva != nil && *profile.hva {
 			fips += ", HVA"
+		}
+		if source == "insights" {
+			fips += " (from Insights)"
 		}
 	}
 	summary := spreadsheet.ControlsContext{
