@@ -81,11 +81,31 @@ curl -H "Authorization: TOKEN" \
 4. **Run Tests**: `make test-e2e`. To run `emberfall ./backend/emberfall_tests.yml` against this stack instead, unset the `DECODER_RING_*` URLs in `backend/dev.compose.env` first: the decoder ring checks expect none configured.
 5. **Clean Up**: `make dev-down` or `make clean`
 
+### Full Stack: ZTMF, ZTMF UI and Decoder Ring
+
+One command runs all three apps locally:
+
+```bash
+make full-stack-up       # start the API, the UI and decoder ring, then wait until each answers
+make full-stack-status   # what is running, and whether decoder ring serves the mappings route
+make full-stack-down     # stop them; decoder ring's database container keeps running
+```
+
+| App | URL | Runs as |
+|---|---|---|
+| ZTMF UI | http://localhost:5174 | Vite dev server on the host, signed in as Grand Moff Tarkin (ADMIN) |
+| ZTMF API | http://localhost:8080 | Docker, with its Postgres on 54321 |
+| Decoder Ring (ARS) | http://localhost:3010 | Next.js dev server on the host, with its Postgres on 5439 |
+
+It expects `ztmf-ui` and `zt-decoder-ring` cloned beside this repo. From a git worktree it looks beside the main checkout. Point `UI_DIR` or `DR_DIR` at other checkouts, or run with `CLONE=yes` to clone any that are missing. The first run installs each app's dependencies and sets up decoder ring's database, so it takes a few minutes; later runs only migrate and reseed decoder ring.
+
+You need Docker running and Node through [nvm](https://github.com/nvm-sh/nvm): decoder ring and the UI each run on the version in their own `.nvmrc`, so `nvm install` both. Dev server logs go to `tmp/full-stack/`; `make dev-logs` shows the API's. To switch user, run `make frontend-env EMAIL=Admiral.Piett@executor.empire` and reload. `WITH_DR=no` runs ZTMF alone, which hides the controls.
+
 ### Decoder Ring Controls (local)
 
 Each question can list the security controls that decoder ring maps to its ZTMM functions: CMS ARS 5.2 for CMS systems, NIST SP 800-53 for every other OpDiv. ZTMF stores only which ZTMM function each of its functions covers (`function_ztmm_links`); the API reads the controls from decoder ring, revalidating at most every 15 seconds, so a decoder ring reseed shows within seconds. The questionnaire's right rail lists a question's controls, and the Pillar Scores breakdown adds them per question, filling in the ones behind the maturity a system has yet to reach.
 
-**Setup:** with `zt-decoder-ring` cloned beside this repo, `make dev-setup` reads `DECODER_RING_ARS_URL` / `DECODER_RING_NIST_URL` (and their `_PUBLIC_URL`s, the addresses browsers open) and `DECODER_RING_ARS_OPDIVS` (default `CMS`); run decoder ring's `make dev DEV_APP_PORT=…` in each checkout to match. Links show for CMS users when the `_PUBLIC_URL` is set. Locally, decoder ring's mappings route checks no identity, so leave `DECODER_RING_IAM_AUTH` unset.
+**Setup:** `make full-stack-up` does all of this for the ARS catalog. By hand: with `zt-decoder-ring` cloned beside this repo, `make dev-setup` reads `DECODER_RING_ARS_URL` / `DECODER_RING_NIST_URL` (and their `_PUBLIC_URL`s, the addresses browsers open) and `DECODER_RING_ARS_OPDIVS` (default `CMS`); run decoder ring's `make dev DEV_APP_PORT=…` in each checkout to match. Links show for CMS users when the `_PUBLIC_URL` is set. Locally, decoder ring's mappings route checks no identity, so leave `DECODER_RING_IAM_AUTH` unset.
 
 To see a change come through, edit decoder ring's seed source, run `make db-seed` there, and refresh ZTMF; the change shows within 15 seconds. With decoder ring stopped, ZTMF shows the last copy it fetched, or hides the controls if it has none.
 
