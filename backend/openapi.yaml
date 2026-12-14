@@ -2187,31 +2187,31 @@ paths:
           description: OK
         "400":
           content:
-            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            application/json:
               schema:
                 $ref: '#/components/schemas/controller.apiResponse-any'
           description: Bad Request
         "403":
           content:
-            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            application/json:
               schema:
                 $ref: '#/components/schemas/controller.apiResponse-any'
           description: Forbidden
         "404":
           content:
-            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            application/json:
               schema:
                 $ref: '#/components/schemas/controller.apiResponse-any'
           description: Not Found
         "429":
           content:
-            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            application/json:
               schema:
                 $ref: '#/components/schemas/controller.apiResponse-any'
           description: Too many exports; try again shortly
         "503":
           content:
-            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+            application/json:
               schema:
                 $ref: '#/components/schemas/controller.apiResponse-any'
           description: Service Unavailable

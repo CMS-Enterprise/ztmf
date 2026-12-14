@@ -17,20 +17,22 @@ import (
 	"github.com/CMS-Enterprise/ztmf/backend/internal/model"
 )
 
+// Errors are JSON and the 200 is xlsx: swag types each response by the @Produce above it.
 // @Summary		Export a system's controls for its questions, from decoder ring
 // @Description	Decoder ring's xlsx export of every control mapped to the system's questions, with a ZTMF questions sheet listing each question's controls and the next-level ones filled.
 // @Tags			fismasystems
-// @Produce		application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
 // @Security		bearerAuth
 // @Param			fismasystemid	path	int	true	"System; its OpDiv picks the catalog"
 // @Param			datacallid		query	int	true	"Data call whose answers set the next level"
 // @Param			functionid		query	int	false	"Only this question's function"
-// @Success		200
+// @Produce		json
 // @Failure		400	{object}	apiResponse[any]
 // @Failure		403	{object}	apiResponse[any]
 // @Failure		404	{object}	apiResponse[any]
 // @Failure		429	{object}	apiResponse[any]	"Too many exports; try again shortly"
 // @Failure		503	{object}	apiResponse[any]
+// @Produce		application/vnd.openxmlformats-officedocument.spreadsheetml.sheet
+// @Success		200
 // @Router			/fismasystems/{fismasystemid}/controls/export [get]
 func ExportSystemControls(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
