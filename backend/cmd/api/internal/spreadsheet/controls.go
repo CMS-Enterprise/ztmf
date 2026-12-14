@@ -225,7 +225,7 @@ func addAbout(f *excelize.File, c ControlsContext, rows []ControlRow) error {
 		{"FIPS", c.Fips},
 		{"Next level", nextLevelSummary(rows)},
 		{"Exported from ZTMF", c.Exported.UTC().Format("2006-01-02 15:04 UTC")},
-		{"What next level means", "Controls this system needs that Decoder Ring tags above the question's answer and up to the maturity its FIPS level expects (Low: Initial, Moderate: Advanced, High: Optimal). Listed first and filled on the ZTMF questions sheet, and filled on the Controls sheet. A tag points to where to look; it is not a CISA requirement."},
+		{"What next level means", "Controls this system needs that Decoder Ring tags above the question's answer and up to the maturity its FIPS level expects (Low: Initial, Moderate: Advanced, High or any HVA: Optimal). Listed first and filled on the ZTMF questions sheet, and filled on the Controls sheet. A tag points to where to look; it is not a CISA requirement."},
 	}
 	if c.Question == "" {
 		pairs = slices.DeleteFunc(pairs, func(p [2]string) bool { return p[0] == "Question" })
