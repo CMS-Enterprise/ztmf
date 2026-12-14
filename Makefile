@@ -485,7 +485,7 @@ decoder-ring-fixtures:
 	@echo "✅ Fixtures refreshed (ARS's are gitignored and stay local); run: cd backend && go test ./internal/decoderring ./cmd/api/internal/migrations ./cmd/api/internal/spreadsheet"
 
 # Full stack development: the API and its database in Docker, plus the UI and
-# decoder ring as dev servers on the host (zt-decoder-ring#748). The sibling
+# decoder ring as dev servers on the host. The sibling
 # checkouts come from UI_DIR and DR_DIR; CLONE=yes clones a missing one.
 # WITH_DR=no runs ZTMF alone, which hides the controls. scripts/full-stack.sh
 # does the work; tmp/full-stack/ holds the dev servers' PIDs and logs.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Runs ZTMF's API, ZTMF UI and Decoder Ring together for local development
-# (CMS-Enterprise/zt-decoder-ring#748). The Makefile's full-stack-* targets call it;
+# Runs ZTMF's API, ZTMF UI and Decoder Ring together for local development.
+# The Makefile's full-stack-* targets call it;
 # run it by hand only to debug it.
 #
 #   up      Start whatever is not running yet, wait for each app, print the URLs
@@ -223,7 +223,7 @@ check_mappings() {
 	code=$(http_code "http://localhost:$DR_PORT/api/v1/ztmm-mappings")
 	case "$code" in
 		200) log "✅ Decoder Ring serves /api/v1/ztmm-mappings, so ZTMF shows controls" ;;
-		404) log "⚠️  Decoder Ring at $DR_DIR has no /api/v1/ztmm-mappings route (zt-decoder-ring#740)."
+		404) log "⚠️  Decoder Ring at $DR_DIR has no /api/v1/ztmm-mappings route; it needs a newer checkout."
 		     log "   ZTMF runs, but hides the controls. Check out a branch that has the route." ;;
 		*)   log "⚠️  /api/v1/ztmm-mappings answered $code; ZTMF may hide the controls. See tmp/full-stack/decoder-ring.log" ;;
 	esac
