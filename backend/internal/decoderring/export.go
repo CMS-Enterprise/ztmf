@@ -33,6 +33,9 @@ type exportCache struct {
 	body      []byte
 	etag      string
 	checkedAt time.Time
+	// After a failed fetch with no file to serve, exports skip decoder ring until
+	// this time, so a down decoder ring costs one timeout per cooldown.
+	retryAt time.Time
 }
 
 // Export returns decoder ring's xlsx export of its whole catalog, which callers
@@ -41,10 +44,13 @@ type exportCache struct {
 // can't be reached, the last good file is served.
 func (c *Client) Export(ctx context.Context) ([]byte, error) {
 	c.exports.mu.Lock()
-	body, etag, checkedAt := c.exports.body, c.exports.etag, c.exports.checkedAt
+	body, etag, checkedAt, retryAt := c.exports.body, c.exports.etag, c.exports.checkedAt, c.exports.retryAt
 	c.exports.mu.Unlock()
 	if body != nil && c.now().Before(checkedAt.Add(exportFreshFor)) {
 		return body, nil
+	}
+	if body == nil && c.now().Before(retryAt) {
+		return nil, errCoolingDown
 	}
 	v, err, _ := c.flight.Do("export", func() (any, error) {
 		return c.revalidateExport(context.WithoutCancel(ctx), body, etag)
@@ -67,6 +73,7 @@ func (c *Client) revalidateExport(ctx context.Context, body []byte, etag string)
 		log.Printf("decoderring: serving last good export: %v", err)
 		return body, nil
 	case err != nil:
+		c.exports.retryAt = c.now().Add(failureCooldown)
 		return nil, err
 	case fresh == nil: // 304
 		return body, nil

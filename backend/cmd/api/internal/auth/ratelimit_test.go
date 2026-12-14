@@ -96,5 +96,7 @@ func TestRateLimiter_ByUser(t *testing.T) {
 	limited := call("alice")
 	assert.Equal(t, http.StatusTooManyRequests, limited.Code)
 	assert.Equal(t, "6", limited.Header().Get("Retry-After"))
+	assert.Equal(t, "application/json", limited.Header().Get("Content-Type"))
+	assert.JSONEq(t, `{"error":"too many requests"}`, limited.Body.String())
 	assert.Equal(t, http.StatusOK, call("bob").Code)
 }

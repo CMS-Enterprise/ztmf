@@ -31,6 +31,13 @@ func OpenTrimmed(xlsx []byte, picks []string) (*excelize.File, error) {
 	if err != nil {
 		return nil, err
 	}
+	// excelize spills a large sheet to temp files that only Close removes.
+	returned := false
+	defer func() {
+		if !returned && f != nil {
+			f.Close()
+		}
+	}()
 	picked := map[string]bool{}
 	for _, p := range picks {
 		picked[p] = true
@@ -67,6 +74,7 @@ func OpenTrimmed(xlsx []byte, picks []string) (*excelize.File, error) {
 		return nil, err
 	}
 	if trimmed != nil {
+		f.Close()
 		if f, err = excelize.OpenReader(bytes.NewReader(trimmed), openOptions); err != nil {
 			return nil, err
 		}
@@ -83,6 +91,7 @@ func OpenTrimmed(xlsx []byte, picks []string) (*excelize.File, error) {
 	if err := describePicks(f, picks, controls); err != nil {
 		return nil, err
 	}
+	returned = true
 	return f, nil
 }
 

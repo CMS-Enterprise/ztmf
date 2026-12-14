@@ -90,6 +90,32 @@ func TestExportFailsWithNoFileToServe(t *testing.T) {
 	}
 }
 
+func TestExportCoolsDownAfterAFailureWithNoFile(t *testing.T) {
+	calls := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		http.Error(w, "down", http.StatusBadGateway)
+	}))
+	defer srv.Close()
+	c, _ := NewClient(srv.URL, true)
+	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
+	c.now = func() time.Time { return now }
+
+	c.Export(context.Background())
+	if _, err := c.Export(context.Background()); !errors.Is(err, errCoolingDown) {
+		t.Errorf("second export err = %v, want errCoolingDown", err)
+	}
+	if calls != 1 {
+		t.Errorf("calls = %d during the cooldown, want 1", calls)
+	}
+
+	now = now.Add(failureCooldown)
+	c.Export(context.Background())
+	if calls != 2 {
+		t.Errorf("calls = %d after the cooldown, want 2", calls)
+	}
+}
+
 func TestExportRetriesABusyDecoderRingOnce(t *testing.T) {
 	calls := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

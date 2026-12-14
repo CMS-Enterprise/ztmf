@@ -96,7 +96,10 @@ func (rl *RateLimiter) MiddlewareBy(key func(*http.Request) string) func(http.Ha
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			if !rl.limiterFor(key(r)).Allow() {
 				w.Header().Set("Retry-After", retryAfter)
-				http.Error(w, "too many requests", http.StatusTooManyRequests)
+				// The same JSON shape the handlers' errors use.
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusTooManyRequests)
+				w.Write([]byte(`{"error":"too many requests"}`))
 				return
 			}
 			next.ServeHTTP(w, r)

@@ -121,6 +121,7 @@ func ExportSystemControls(w http.ResponseWriter, r *http.Request) {
 		respond(w, r, nil, ErrServiceUnavailable)
 		return
 	}
+	defer file.Close()
 	fips := "Unknown"
 	if profile != nil {
 		fips = profile.level

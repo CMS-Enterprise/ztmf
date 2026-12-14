@@ -121,6 +121,8 @@ func (c *Client) SetDialAddr(addr string) {
 		t = http.DefaultTransport.(*http.Transport)
 	}
 	t = t.Clone()
+	// A proxy hop would otherwise be dialed at addr too.
+	t.Proxy = nil
 	var d net.Dialer
 	t.DialContext = func(ctx context.Context, network, _ string) (net.Conn, error) {
 		return d.DialContext(ctx, network, addr)
