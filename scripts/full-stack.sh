@@ -9,7 +9,8 @@
 #
 # The Makefile passes every setting below. ZTMF's API and database run in Docker
 # (make dev-up). Decoder Ring and the UI run on the host as dev servers, each on
-# the Node version its own .nvmrc names. Their PIDs and logs go to tmp/full-stack/.
+# the Node version its own .nvmrc names. Their PIDs, start signatures and logs go to
+# tmp/full-stack/.
 # Decoder Ring's database container keeps running after down, as it does after
 # Decoder Ring's own make targets.
 set -euo pipefail
@@ -73,7 +74,23 @@ run_node() {
 }
 
 pid_alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null; }
-read_pid() { [ -f "$STATE/$1.pid" ] && cat "$STATE/$1.pid" || true; }
+
+# A process's start time and command line. A PID saved before a reboot can come back
+# as some other process; its signature then differs from the one saved at start.
+proc_sig() { ps -o lstart=,command= -p "$1" 2>/dev/null || true; }
+
+# The PID of a server this script started, or nothing. A PID file left behind by a
+# reboot or a crash, or one whose PID now belongs to another process, is removed.
+read_pid() {
+	local name=$1 pid
+	[ -f "$STATE/$name.pid" ] || return 0
+	pid=$(cat "$STATE/$name.pid")
+	if pid_alive "$pid" && [ -f "$STATE/$name.sig" ] && [ "$(proc_sig "$pid")" = "$(cat "$STATE/$name.sig")" ]; then
+		echo "$pid"
+	else
+		rm -f "$STATE/$name.pid" "$STATE/$name.sig"
+	fi
+}
 
 # The process holding a TCP port, as "name (pid N)", or nothing. lsof exits 1 when
 # nothing listens, which pipefail would otherwise turn into a failed assignment.
@@ -101,6 +118,7 @@ start_bg() {
 	pid=$!
 	set +m
 	echo "$pid" > "$STATE/$name.pid"
+	proc_sig "$pid" > "$STATE/$name.sig"
 	log "🚀 $name started (pid $pid, log tmp/full-stack/$name.log)"
 }
 
@@ -113,7 +131,7 @@ stop_bg() {
 		pid_alive "$pid" && { kill -KILL -- "-$pid" 2>/dev/null || kill -KILL "$pid" 2>/dev/null || true; }
 		log "🛑 $name stopped"
 	fi
-	rm -f "$STATE/$name.pid"
+	rm -f "$STATE/$name.pid" "$STATE/$name.sig"
 }
 
 http_code() { curl -s -o /dev/null -m 5 -w '%{http_code}' "$1" 2>/dev/null || true; }
@@ -228,7 +246,11 @@ down() {
 	stop_bg ztmf-ui
 	stop_bg decoder-ring
 	"$MAKE" -C "$ROOT" --no-print-directory dev-down
-	log "✅ Full stack stopped. Decoder Ring's database keeps running; stop it with make -C $DR_DIR db-down"
+	if dr_enabled; then
+		log "✅ Full stack stopped. Decoder Ring's database keeps running; stop it with make -C $DR_DIR db-down"
+	else
+		log "✅ Full stack stopped"
+	fi
 }
 
 status() {
