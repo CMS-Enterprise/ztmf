@@ -95,6 +95,26 @@ type config struct {
 		SecretId    string  `env:"DB_SECRET_ID"`
 		PopulateSql *string `env:"DB_POPULATE"` // path to sql to populate test database
 	}
+	// DecoderRing is where question controls are read from: a
+	// deployment per catalog. Systems in ArsOpDivs read the CMS ARS catalog, all
+	// others NIST SP 800-53. An empty URL turns that catalog off; a PublicURL is
+	// the address browsers reach it at, which differs from the URL when the API
+	// reaches it privately.
+	DecoderRing struct {
+		ArsURL        string `env:"DECODER_RING_ARS_URL"`
+		ArsPublicURL  string `env:"DECODER_RING_ARS_PUBLIC_URL"`
+		NistURL       string `env:"DECODER_RING_NIST_URL"`
+		NistPublicURL string `env:"DECODER_RING_NIST_PUBLIC_URL"`
+		// OpDiv codes; an empty value reads as unset, so the default holds.
+		ArsOpDivs []string `env:"DECODER_RING_ARS_OPDIVS" envDefault:"CMS" envSeparator:","`
+		// Deployed, mappings reads carry the API task role's identity, which decoder
+		// ring checks with STS. Off locally, where decoder ring checks none.
+		IAMAuth bool `env:"DECODER_RING_IAM_AUTH"`
+		// host:port to connect to instead of the URL's host, e.g. the PrivateLink
+		// endpoint; the URL's host still names decoder ring for TLS.
+		ArsDialAddr  string `env:"DECODER_RING_ARS_DIAL_ADDR"`
+		NistDialAddr string `env:"DECODER_RING_NIST_DIAL_ADDR"`
+	}
 	// SMTP config will be loaded from env vars if provided.
 	// If config secret is provided, struct field values will be overwritten by unmarshalling JSON from config secret value hence the pointer to struct
 	SMTP *smtp

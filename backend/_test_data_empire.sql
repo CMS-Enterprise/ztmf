@@ -2831,6 +2831,23 @@ SELECT v.userid, v.action, v.resource, v.createdat, v.payload FROM (VALUES
 ) AS v(userid, action, resource, createdat, payload)
 CROSS JOIN demo_seed_gate g WHERE g.fresh;
 
+-- ZTMM links: the fictional function names match nothing 0073
+-- seeds, so link the per-edition questions' functions here for the decoder ring demo.
+INSERT INTO public.function_ztmm_links (root_functionid, ztmm_function_id)
+SELECT DISTINCT f.root_functionid, v.ztmm_function_id
+FROM public.functions f
+JOIN (VALUES
+    (8001, 'devices.asset-and-supply-chain-risk-management'),
+    (8001, 'devices.policy-enforcement'),
+    (8004, 'applications.application-security-testing'),
+    (8007, 'networks.network-segmentation'),
+    (8007, 'networks.traffic-encryption'),
+    (8010, 'data.data-inventory-management'),
+    (8013, 'cross-cutting.governance-and-enforcement'),
+    (8016, 'identity.authentication-users')
+) AS v(questionid, ztmm_function_id) ON v.questionid = f.questionid
+ON CONFLICT DO NOTHING;
+
 -- Move the id sequences past the explicit ids above.
 SELECT setval(pg_get_serial_sequence('public.fismasystems', 'fismasystemid'), GREATEST((SELECT max(fismasystemid) FROM public.fismasystems), 1));
 SELECT setval(pg_get_serial_sequence('public.scores', 'scoreid'), GREATEST((SELECT max(scoreid) FROM public.scores), 1));
