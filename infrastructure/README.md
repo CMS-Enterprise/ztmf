@@ -175,6 +175,23 @@ is only an override and defaults to null.
 `dev.tfvars` and `prod.tfvars` both turn the sensor on, and both pick up a
 change on the next merge to `main`.
 
+**Bumping the sensor.** CMS Hybrid Cloud Security names the sensor tag it
+recommends. Check for a newer one at the start of each sprint and move to it
+with the next planned change. If the tag isn't in Artifactory yet, ask SecOps
+to mirror it there. Artifactory answers only on the CMS network, and a
+workstation's Docker usually can't pull from it, so read the image over the
+VPN's proxy instead: take an anonymous token from
+`https://artifactory.cloud.cms.gov/v2/token`, read the tag's index from
+`/v2/crowdstrike-remote/falcon-container/release/falcon-container/manifests/<tag>`
+to confirm `linux/amd64` is published, and fetch the amd64 layers. Check that
+`lib64/ld-linux-x86-64.so.2` and `bin/bash` are still where the wrapper looks
+(`modules/falcon-sensor/main.tf`), that any of `bin`, `lib64` or `usr` that is
+a link is relative (an absolute one would not resolve inside the copy), and that
+`entrypoint-ecs.sh` still loads through them, then pin the index digest as the
+`image` default. The module's tests run with `terraform test` from
+`modules/falcon-sensor`, and the pull request's preview environment is the
+first place the new sensor runs, so check it there as below before merging.
+
 Every container in a preview environment receives `FALCONCTL_OPTS` as an
 environment variable, so the author of an in-repo pull request could print it
 from code running in their preview. That reach covers ztmf-ui pull requests
