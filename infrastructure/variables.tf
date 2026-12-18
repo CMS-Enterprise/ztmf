@@ -87,4 +87,9 @@ variable "decoder_ring_ars_public_url" {
   description = "Decoder Ring's URL as browsers reach it, for the \"View in Decoder Ring\" and export links. Null uses decoder_ring_ars_url."
   type        = string
   default     = null
+
+  validation {
+    condition     = var.decoder_ring_ars_public_url == null || can(regex("^https://[a-z0-9.-]+$", var.decoder_ring_ars_public_url))
+    error_message = "decoder_ring_ars_public_url must be null or an https URL with no path or trailing slash."
+  }
 }
