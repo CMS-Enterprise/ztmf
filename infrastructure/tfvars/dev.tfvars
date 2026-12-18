@@ -41,8 +41,7 @@ pr_env_enabled = true
 falcon_enabled = true
 
 # Decoder Ring's ARS controls on questions and in exports, over PrivateLink
-# (ztmf-misc#511). The endpoint service name comes from Decoder Ring's dev apply
-# (zt-decoder-ring#775, output ztmf_endpoint_service_name).
-decoder_ring_enabled              = true
-decoder_ring_ars_url              = "https://dev.decoderring.cloud.cms.gov"
-decoder_ring_ars_endpoint_service = "REPLACE-with-zt-decoder-ring-775-dev-output"
+# (ztmf-misc#511). Needs /ztmf/dev/decoder-ring/endpoint-service, seeded from
+# Decoder Ring's dev apply (zt-decoder-ring#775), before this applies.
+decoder_ring_enabled = true
+decoder_ring_ars_url = "https://dev.decoderring.cloud.cms.gov"

@@ -1,9 +1,23 @@
 // Decoder Ring's ARS controls over PrivateLink (ztmf-misc#511). Decoder Ring's
 // side, the endpoint service, is zt-decoder-ring#775 and must exist first.
 
+// Decoder Ring's endpoint service name, from its ztmf_endpoint_service_name output.
+// Seeded per environment like /ztmf/<env>/cert-rotation/acm-arn (README, Required SSM Parameters).
+data "aws_ssm_parameter" "decoder_ring_endpoint_service" {
+  count = var.decoder_ring_enabled ? 1 : 0
+  name  = "/ztmf/${var.environment}/decoder-ring/endpoint-service"
+
+  lifecycle {
+    postcondition {
+      condition     = can(regex("^com\\.amazonaws\\.vpce\\.[a-z0-9-]+\\.vpce-svc-[0-9a-f]+$", self.insecure_value))
+      error_message = "/ztmf/${var.environment}/decoder-ring/endpoint-service must hold a service name like com.amazonaws.vpce.us-east-1.vpce-svc-0123456789abcdef0."
+    }
+  }
+}
+
 data "aws_vpc_endpoint_service" "decoder_ring_ars" {
   count        = var.decoder_ring_enabled ? 1 : 0
-  service_name = var.decoder_ring_ars_endpoint_service
+  service_name = data.aws_ssm_parameter.decoder_ring_endpoint_service[0].insecure_value
 }
 
 locals {

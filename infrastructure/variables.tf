@@ -67,7 +67,7 @@ variable "falcon_image" {
 }
 
 variable "decoder_ring_enabled" {
-  description = "Show Decoder Ring's ARS controls on questions and in exports (ztmf-misc#511): an interface endpoint for Decoder Ring's PrivateLink endpoint service in the private subnets, and the DECODER_RING_* env on the API task. Decoder Ring's endpoint service (zt-decoder-ring#775) must exist first, or the apply fails. With it off the API hides the controls."
+  description = "Show Decoder Ring's ARS controls on questions and in exports (ztmf-misc#511): an interface endpoint for Decoder Ring's PrivateLink endpoint service (named in the SSM parameter /ztmf/<env>/decoder-ring/endpoint-service) in the private subnets, and the DECODER_RING_* env on the API task. Decoder Ring's endpoint service (zt-decoder-ring#775) must exist first, or the apply fails. With it off the API hides the controls."
   type        = bool
   default     = false
 }
@@ -87,15 +87,4 @@ variable "decoder_ring_ars_public_url" {
   description = "Decoder Ring's URL as browsers reach it, for the \"View in Decoder Ring\" and export links. Null uses decoder_ring_ars_url."
   type        = string
   default     = null
-}
-
-variable "decoder_ring_ars_endpoint_service" {
-  description = "Service name of Decoder Ring's PrivateLink endpoint service, from its ztmf_endpoint_service_name output (zt-decoder-ring#775)."
-  type        = string
-  default     = null
-
-  validation {
-    condition     = !var.decoder_ring_enabled || can(regex("^com\\.amazonaws\\.vpce\\.[a-z0-9-]+\\.vpce-svc-[0-9a-f]+$", var.decoder_ring_ars_endpoint_service))
-    error_message = "decoder_ring_ars_endpoint_service must be a service name like com.amazonaws.vpce.us-east-1.vpce-svc-0123456789abcdef0 when decoder_ring_enabled is true."
-  }
 }
