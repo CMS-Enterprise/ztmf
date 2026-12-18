@@ -202,7 +202,7 @@ module "falcon_api" {
           name  = "SMTP_CA_INT_SECRET_ID"
           value = local.smtp_intermediate_arn
         }
-      ], local.entra_api_env)
+      ], local.entra_api_env, local.decoder_ring_api_env)
       secrets = local.entra_api_secrets
       logConfiguration = {
         logDriver = "awslogs"

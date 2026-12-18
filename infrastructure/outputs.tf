@@ -44,3 +44,14 @@ output "github_actions_pr_env_role_arn" {
   description = "ARN of the GitHub Actions role the PR environment workflows and the reaper assume (dev only)"
   value       = var.environment == "dev" ? module.github_actions_pr_env[0].role_arn : null
 }
+
+# Decoder Ring (ztmf-misc#511). Decoder Ring's /ztdr/<env>/ztmf-role-arn parameter holds the role ARN.
+output "api_task_role_arn" {
+  description = "ARN of the API task role, the identity Decoder Ring's mappings route accepts"
+  value       = module.api_task.role_arn
+}
+
+output "decoder_ring_ars_dial_addr" {
+  description = "The Decoder Ring endpoint address the API dials. Null when decoder_ring_enabled is false."
+  value       = var.decoder_ring_enabled ? "${local.decoder_ring_ars_dial_host}:443" : null
+}
