@@ -45,9 +45,24 @@ type Mappings struct {
 	Functions    map[string][]Control `json:"functions"`
 }
 
-// Client fetches Mappings from one decoder ring deployment.
+// Catalog is a catalog decoder ring serves, named on every request.
+type Catalog string
+
+const (
+	ARS  Catalog = "ars"
+	NIST Catalog = "nist"
+)
+
+// keyPrefix is how each catalog's catalogKey begins; framework is its export's.
+var (
+	keyPrefix = map[Catalog]string{ARS: "cms-ars-", NIST: "nist-"}
+	framework = map[Catalog]string{ARS: "cms-ars", NIST: "nist-sp800-53"}
+)
+
+// Client fetches one catalog's Mappings from one decoder ring deployment.
 type Client struct {
 	baseURL  string
+	catalog  Catalog
 	http     *http.Client
 	identity Identity
 
@@ -81,10 +96,13 @@ var errCoolingDown = errors.New("decoder ring failed recently; not retrying yet"
 // maxBodyBytes caps a mappings response; the ARS catalog's is about 100 KB.
 const maxBodyBytes = 4 << 20
 
-// NewClient reads from the decoder ring at baseURL, e.g.
+// NewClient reads catalog from the decoder ring at baseURL, e.g.
 // https://dev.decoderring.cloud.cms.gov. Plain http is refused unless
 // allowHTTP, which only local development and tests should set.
-func NewClient(baseURL string, allowHTTP bool) (*Client, error) {
+func NewClient(baseURL string, catalog Catalog, allowHTTP bool) (*Client, error) {
+	if _, ok := keyPrefix[catalog]; !ok {
+		return nil, fmt.Errorf("unknown decoder ring catalog %q", catalog)
+	}
 	u, err := url.Parse(baseURL)
 	if err != nil || u.Host == "" {
 		return nil, fmt.Errorf("decoder ring URL %q is not an absolute URL", baseURL)
@@ -94,6 +112,7 @@ func NewClient(baseURL string, allowHTTP bool) (*Client, error) {
 	}
 	return &Client{
 		baseURL: strings.TrimRight(baseURL, "/"),
+		catalog: catalog,
 		http: &http.Client{
 			// Short, so a decoder ring outage costs a questionnaire read little
 			// before the last good copy is served instead.
@@ -209,7 +228,7 @@ func (c *Client) fetch(ctx context.Context, etag string) (*Mappings, string, err
 			return nil, "", fmt.Errorf("decoder ring identity: %w", err)
 		}
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/v1/ztmm-mappings", nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/v1/ztmm-mappings?catalog="+string(c.catalog), nil)
 	if err != nil {
 		return nil, "", err
 	}
@@ -242,6 +261,10 @@ func (c *Client) fetch(ctx context.Context, etag string) (*Mappings, string, err
 		var m Mappings
 		if err := json.Unmarshal(body, &m); err != nil {
 			return nil, "", fmt.Errorf("decoding decoder ring mappings: %w", err)
+		}
+		// A decoder ring that ignores catalog answers ARS, which must never reach a NIST system.
+		if !strings.HasPrefix(m.CatalogKey, keyPrefix[c.catalog]) {
+			return nil, "", fmt.Errorf("decoder ring answered catalog %q to a %s request", m.CatalogKey, c.catalog)
 		}
 		return &m, res.Header.Get("ETag"), nil
 	case http.StatusUnauthorized:

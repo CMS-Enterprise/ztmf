@@ -14,7 +14,7 @@ func exportServer(t *testing.T, etag *string, calls *int) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		*calls++
-		if r.URL.Path+"?"+r.URL.RawQuery != "/api/export?format=xlsx" {
+		if r.URL.Path+"?"+r.URL.RawQuery != "/api/export?format=xlsx&framework=cms-ars" {
 			t.Errorf("request = %s, want the whole catalog", r.URL)
 		}
 		if r.Header.Get("If-None-Match") == *etag {
@@ -30,7 +30,7 @@ func exportServer(t *testing.T, etag *string, calls *int) *httptest.Server {
 
 func TestExportRevalidatesTheCatalogOncePerWindow(t *testing.T) {
 	etag, calls := `"v1"`, 0
-	c, _ := NewClient(exportServer(t, &etag, &calls).URL, true)
+	c, _ := NewClient(exportServer(t, &etag, &calls).URL, ARS, true)
 	now := time.Now()
 	c.now = func() time.Time { return now }
 	export := func(want string) {
@@ -65,7 +65,7 @@ func TestExportServesTheLastGoodFileWhenDecoderRingFails(t *testing.T) {
 		w.Write([]byte("xlsx"))
 	}))
 	defer srv.Close()
-	c, _ := NewClient(srv.URL, true)
+	c, _ := NewClient(srv.URL, ARS, true)
 	now := time.Now()
 	c.now = func() time.Time { return now }
 
@@ -83,7 +83,7 @@ func TestExportFailsWithNoFileToServe(t *testing.T) {
 		http.Error(w, "down", http.StatusBadGateway)
 	}))
 	defer srv.Close()
-	c, _ := NewClient(srv.URL, true)
+	c, _ := NewClient(srv.URL, ARS, true)
 
 	if _, err := c.Export(context.Background()); err == nil {
 		t.Error("want an error")
@@ -97,7 +97,7 @@ func TestExportCoolsDownAfterAFailureWithNoFile(t *testing.T) {
 		http.Error(w, "down", http.StatusBadGateway)
 	}))
 	defer srv.Close()
-	c, _ := NewClient(srv.URL, true)
+	c, _ := NewClient(srv.URL, ARS, true)
 	now := time.Date(2026, 12, 14, 12, 0, 0, 0, time.UTC)
 	c.now = func() time.Time { return now }
 
@@ -124,7 +124,7 @@ func TestExportRetriesABusyDecoderRingOnce(t *testing.T) {
 		w.WriteHeader(http.StatusTooManyRequests)
 	}))
 	defer srv.Close()
-	c, _ := NewClient(srv.URL, true)
+	c, _ := NewClient(srv.URL, ARS, true)
 
 	_, err := c.Export(context.Background())
 	if !errors.Is(err, ErrRateLimited) || calls != 2 {
@@ -143,7 +143,7 @@ func TestIdentityGoesOnMappingsOnly(t *testing.T) {
 		w.Write([]byte("xlsx"))
 	}))
 	defer srv.Close()
-	c, _ := NewClient(srv.URL, true)
+	c, _ := NewClient(srv.URL, ARS, true)
 	c.SetIdentity(func(context.Context) (string, error) { return "token", nil })
 
 	if _, _, err := c.Mappings(context.Background()); err != nil {
@@ -154,5 +154,20 @@ func TestIdentityGoesOnMappingsOnly(t *testing.T) {
 	}
 	if keys["/api/v1/ztmm-mappings"] != "token" || keys["/api/export"] != "" {
 		t.Errorf("identities sent = %v, want the identity on mappings only", keys)
+	}
+}
+
+func TestExportAsksForTheClientsCatalog(t *testing.T) {
+	var query string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.RawQuery
+		w.Write([]byte("xlsx"))
+	}))
+	defer srv.Close()
+	for catalog, want := range map[Catalog]string{ARS: "format=xlsx&framework=cms-ars", NIST: "format=xlsx&framework=nist-sp800-53"} {
+		c, _ := NewClient(srv.URL, catalog, true)
+		if _, err := c.Export(context.Background()); err != nil || query != want {
+			t.Errorf("%s: query=%q err=%v, want %q", catalog, query, err, want)
+		}
 	}
 }

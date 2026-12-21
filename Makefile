@@ -10,14 +10,13 @@ API_PORT ?= 8080
 # (e.g. impl sets 54322) so dev and impl can run side by side without colliding
 # on the published host port. Container isolation is handled by COMPOSE_PROJECT_NAME.
 DB_PORT ?= 54321
-# Decoder ring: one deployment per catalog, CMS ARS for the
-# OpDivs in DECODER_RING_ARS_OPDIVS and NIST SP 800-53 for the rest, each run
-# locally with decoder ring's `make dev DEV_APP_PORT=…`. The API container
-# reaches them through the host; browsers open links on localhost.
+# Decoder ring, run locally with its `make dev DEV_APP_PORT=…`: CMS ARS for the
+# OpDivs in DECODER_RING_ARS_OPDIVS and NIST SP 800-53 for the rest, both from
+# the one decoder ring. The API container reaches it through the host; browsers
+# open links on localhost.
 DECODER_RING_ARS_URL ?= http://host.docker.internal:3010
 DECODER_RING_ARS_PUBLIC_URL ?= http://localhost:3010
-DECODER_RING_NIST_URL ?= http://host.docker.internal:3011
-DECODER_RING_NIST_PUBLIC_URL ?= http://localhost:3011
+DECODER_RING_NIST_ENABLED ?= true
 DECODER_RING_ARS_OPDIVS ?= CMS
 # The checkouts full-stack-up runs beside this one. They default to siblings of the
 # main checkout, so a git worktree of ztmf finds the same ones. Decoder ring's dev
@@ -90,7 +89,7 @@ help:
 	@echo ""
 	@echo "Examples:"
 	@echo "  make dev-setup                           # Full dev environment setup"
-	@echo "  make decoder-ring-fixtures               # Refresh the Decoder Ring contract fixtures from running Decoder Rings"
+	@echo "  make decoder-ring-fixtures               # Refresh the Decoder Ring contract fixtures from a running Decoder Ring"
 	@echo "  make test                                 # Run all tests"
 	@echo "  make generate-jwt EMAIL=test@example.com # Generate JWT for specific user"
 	@echo "  make test-empire-data                    # Get tokens for Star Wars test users"
@@ -202,8 +201,7 @@ backend/dev.compose.env:
 	@echo "# decoder ring controls on questions; unreachable is fine" >> backend/dev.compose.env
 	@echo "DECODER_RING_ARS_URL=$(DECODER_RING_ARS_URL)" >> backend/dev.compose.env
 	@echo "DECODER_RING_ARS_PUBLIC_URL=$(DECODER_RING_ARS_PUBLIC_URL)" >> backend/dev.compose.env
-	@echo "DECODER_RING_NIST_URL=$(DECODER_RING_NIST_URL)" >> backend/dev.compose.env
-	@echo "DECODER_RING_NIST_PUBLIC_URL=$(DECODER_RING_NIST_PUBLIC_URL)" >> backend/dev.compose.env
+	@echo "DECODER_RING_NIST_ENABLED=$(DECODER_RING_NIST_ENABLED)" >> backend/dev.compose.env
 	@echo "DECODER_RING_ARS_OPDIVS=$(DECODER_RING_ARS_OPDIVS)" >> backend/dev.compose.env
 	@echo "✅ dev.compose.env created"
 
@@ -471,18 +469,18 @@ frontend-env:
 # the mappings, the whole-catalog export, and decoder ring's own pick export of a
 # few functions' controls, which the trim tests compare ZTMF's trim against.
 decoder-ring-fixtures:
-	@for c in ars:$${DR_ARS_PORT:-3010} nist:$${DR_NIST_PORT:-3011}; do \
-		dr="http://localhost:$${c#*:}"; \
+	@dr="http://localhost:$(DR_PORT)"; \
+	for c in ars:cms-ars nist:nist-sp800-53; do \
 		json=backend/internal/decoderring/testdata/ztmm-mappings-$${c%%:*}.json; \
 		xl=backend/cmd/api/internal/spreadsheet/testdata/decoder-ring-export-$${c%%:*}; \
-		curl -sf "$$dr/api/v1/ztmm-mappings" | \
+		curl -sf "$$dr/api/v1/ztmm-mappings?catalog=$${c%%:*}" | \
 		python3 -c 'import json,sys; json.dump(json.load(sys.stdin), sys.stdout, indent=1, sort_keys=True)' \
 		> $$json || exit 1; \
 		picks=$$(python3 scripts/decoder-ring-fixture-picks.py $$json) || exit 1; \
-		curl -sf -o $$xl-all.xlsx "$$dr/api/export?format=xlsx" || exit 1; \
-		curl -sf -o $$xl.xlsx "$$dr/api/export?format=xlsx&enhancements=without&pick=$$picks" || exit 1; \
+		curl -sf -o $$xl-all.xlsx "$$dr/api/export?format=xlsx&framework=$${c#*:}" || exit 1; \
+		curl -sf -o $$xl.xlsx "$$dr/api/export?format=xlsx&framework=$${c#*:}&enhancements=without&pick=$$picks" || exit 1; \
 	done
-	@echo "✅ Fixtures refreshed (ARS's are gitignored and stay local); run: cd backend && go test ./internal/decoderring ./cmd/api/internal/migrations ./cmd/api/internal/spreadsheet"
+	@echo "✅ Fixtures refreshed (gitignored: they carry the mappings and stay local); run: cd backend && go test ./internal/decoderring ./cmd/api/internal/migrations ./cmd/api/internal/spreadsheet"
 
 # Full stack development: the API and its database in Docker, plus the UI and
 # decoder ring as dev servers on the host. The sibling

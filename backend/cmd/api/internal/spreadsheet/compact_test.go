@@ -40,8 +40,13 @@ func TestWriteKeepsOnlyWhatTheKeptRowsUse(t *testing.T) {
 				if want := cellStrings(t, out); !slices.Equal(strs, want) {
 					t.Errorf("fast=%v: %d shared strings, want only the %d the cells show", fast, len(strs), len(want))
 				}
-				if rels["Controls"] != 1 {
-					t.Errorf("fast=%v: Controls keeps %d hyperlinks, want 1", fast, rels["Controls"])
+				// NIST's controls have no page in the app to link to.
+				want := 1
+				if catalog == "nist" {
+					want = 0
+				}
+				if rels["Controls"] != want {
+					t.Errorf("fast=%v: Controls keeps %d hyperlinks, want %d", fast, rels["Controls"], want)
 				}
 			}
 		})

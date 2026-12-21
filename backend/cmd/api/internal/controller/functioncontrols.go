@@ -48,24 +48,31 @@ var (
 func decoderRingCatalogs() (ars, nist catalog) {
 	decoderRingOnce.Do(func() {
 		cfg := config.GetInstance()
-		// Plain http only where decoder ring runs beside the API on one machine.
-		allowHTTP := cfg.IsLocalOrTest()
-		dr := cfg.DecoderRing
 		var identity decoderring.Identity
-		if dr.IAMAuth {
+		if cfg.DecoderRing.IAMAuth {
 			identity = decoderring.AWSIdentity()
 		}
-		arsCatalog = newCatalog("ARS", dr.ArsURL, dr.ArsPublicURL, dr.ArsDialAddr, identity, allowHTTP)
-		nistCatalog = newCatalog("NIST", dr.NistURL, dr.NistPublicURL, dr.NistDialAddr, identity, allowHTTP)
+		// Plain http only where decoder ring runs beside the API on one machine.
+		arsCatalog, nistCatalog = buildCatalogs(cfg.DecoderRing, identity, cfg.IsLocalOrTest())
 	})
 	return arsCatalog, nistCatalog
 }
 
-func newCatalog(name, url, publicURL, dialAddr string, identity decoderring.Identity, allowHTTP bool) catalog {
+// buildCatalogs reads both catalogs from the one decoder ring, each with its own cache.
+func buildCatalogs(dr config.DecoderRing, identity decoderring.Identity, allowHTTP bool) (ars, nist catalog) {
+	ars = newCatalog(decoderring.ARS, dr.ArsURL, dr.ArsPublicURL, dr.ArsDialAddr, identity, allowHTTP)
+	if dr.NistEnabled {
+		// No public URL: HHS users can't reach decoder ring, so NIST systems get no links.
+		nist = newCatalog(decoderring.NIST, dr.ArsURL, "", dr.ArsDialAddr, identity, allowHTTP)
+	}
+	return ars, nist
+}
+
+func newCatalog(name decoderring.Catalog, url, publicURL, dialAddr string, identity decoderring.Identity, allowHTTP bool) catalog {
 	if url == "" {
 		return catalog{}
 	}
-	client, err := decoderring.NewClient(url, allowHTTP)
+	client, err := decoderring.NewClient(url, name, allowHTTP)
 	if err != nil {
 		log.Printf("decoderring: %s catalog off: %v", name, err)
 		return catalog{}
@@ -236,7 +243,7 @@ type SystemControls struct {
 
 type FunctionControls struct {
 	// The function is linked to ZTMM functions, but this catalog maps none of
-	// them (NIST has no Governance, cross-cutting or Data Logging functions).
+	// them (Data Logging, in both catalogs today).
 	NotInCatalog bool              `json:"notInCatalog,omitempty"`
 	Controls     []FunctionControl `json:"controls"`
 }

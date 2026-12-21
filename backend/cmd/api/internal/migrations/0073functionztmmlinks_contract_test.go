@@ -13,9 +13,10 @@ import (
 
 // TestFunctionZtmmLinksMatchDecoderRing checks the ZTMM ids 0073 links to
 // against each Decoder Ring catalog's real response (the fixtures the client's
-// contract test reads): every one must exist in ARS, and NIST may lack only the
-// functions CISA's mapping does not cover. A renamed id would otherwise empty
-// its questions with no error anywhere.
+// contract test reads): every one must exist in both. A renamed id would
+// otherwise empty its questions with no error anywhere. The fixtures stay local
+// (make decoder-ring-fixtures), so this runs only where they are; Decoder Ring's
+// consumer integration test holds the same list in CI.
 func TestFunctionZtmmLinksMatchDecoderRing(t *testing.T) {
 	up, _ := migrationSQL(t, "link function lineages to the ZTMM functions decoder ring maps controls to")
 	var linked []string
@@ -43,21 +44,11 @@ func TestFunctionZtmmLinksMatchDecoderRing(t *testing.T) {
 		return missing
 	}
 
-	// ARS's fixture stays local (make decoder-ring-fixtures), so this half runs only where it is.
-	if ars := "../../../../internal/decoderring/testdata/ztmm-mappings-ars.json"; fileExists(ars) {
-		assert.Empty(t, missingFrom(ars), "ARS must have every linked function")
+	for _, catalog := range []string{"ars", "nist"} {
+		if path := "../../../../internal/decoderring/testdata/ztmm-mappings-" + catalog + ".json"; fileExists(path) {
+			assert.Empty(t, missingFrom(path), "%s must have every linked function", catalog)
+		}
 	}
-	assert.Equal(t, []string{
-		"applications.governance-and-enforcement-capability",
-		"cross-cutting.automation-and-orchestration",
-		"cross-cutting.governance-and-enforcement",
-		"cross-cutting.visibility-and-analytics",
-		"data.governance-and-enforcement-capability",
-		"data.logging",
-		"devices.governance-and-enforcement-capability",
-		"identity.governance-and-enforcement-capability",
-		"networks.governance-and-enforcement-capability",
-	}, missingFrom("../../../../internal/decoderring/testdata/ztmm-mappings-nist.json"), "NIST may lack only what CISA's mapping does not cover")
 }
 
 func fileExists(path string) bool {
