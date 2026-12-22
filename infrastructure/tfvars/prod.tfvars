@@ -38,4 +38,5 @@ falcon_enabled = true
 
 # Decoder Ring's ARS controls (ztmf-misc#511). Off until Decoder Ring's prod
 # endpoint service exists (zt-decoder-ring#775) and dev has been checked.
-decoder_ring_enabled = false
+decoder_ring_enabled      = false
+decoder_ring_nist_enabled = false

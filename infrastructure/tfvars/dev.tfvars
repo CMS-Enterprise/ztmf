@@ -45,3 +45,6 @@ falcon_enabled = true
 # Decoder Ring's dev apply (zt-decoder-ring#775), before this applies.
 decoder_ring_enabled = true
 decoder_ring_ars_url = "https://dev.decoderring.cloud.cms.gov"
+# NIST controls on non-CMS systems (ztmf-misc#544); shows nothing until Decoder
+# Ring serves catalog=nist in dev (zt-decoder-ring#805).
+decoder_ring_nist_enabled = true
