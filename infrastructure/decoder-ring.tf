@@ -41,6 +41,7 @@ locals {
     // The API dials the endpoint but keeps the URL's host for TLS, so no private DNS is needed.
     { name = "DECODER_RING_ARS_DIAL_ADDR", value = "${local.decoder_ring_ars_dial_host}:443" },
     { name = "DECODER_RING_IAM_AUTH", value = "true" },
+    { name = "DECODER_RING_NIST_ENABLED", value = tostring(var.decoder_ring_nist_enabled) },
   ] : []
 }
 

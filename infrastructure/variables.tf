@@ -72,6 +72,12 @@ variable "decoder_ring_enabled" {
   default     = false
 }
 
+variable "decoder_ring_nist_enabled" {
+  description = "Show NIST SP 800-53 controls on non-CMS systems, read from the same Decoder Ring with catalog=nist (ztmf-misc#544). Applies only with decoder_ring_enabled; off leaves CMS systems as they are. Turn on once Decoder Ring serves catalog=nist (zt-decoder-ring#793) in this environment."
+  type        = bool
+  default     = false
+}
+
 variable "decoder_ring_ars_url" {
   description = "Decoder Ring's base URL, e.g. https://dev.decoderring.cloud.cms.gov. The API sends requests to the endpoint but keeps this host for TLS."
   type        = string
