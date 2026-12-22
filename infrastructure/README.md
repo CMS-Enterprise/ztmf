@@ -190,7 +190,9 @@ a link is relative (an absolute one would not resolve inside the copy), and that
 `entrypoint-ecs.sh` still loads through them, then pin the index digest as the
 `image` default. The module's tests run with `terraform test` from
 `modules/falcon-sensor`, and the pull request's preview environment is the
-first place the new sensor runs, so check it there as below before merging.
+first place the new sensor runs. Preview tasks have ECS Exec on, so before
+merging, run the check below in the preview's api, ui and postgres containers,
+and confirm the sensor reports the new version.
 
 Every container in a preview environment receives `FALCONCTL_OPTS` as an
 environment variable, so the author of an in-repo pull request could print it
@@ -200,12 +202,13 @@ runtime-config script runs inside the wrapped ui container. This is accepted:
 in-repo authors are team members, previews hold only synthetic seed data, and
 the value only enrolls sensors under our own CID.
 
-To check a sensor, run `falconctl -g --aid` in a container through the
-sensor's bundled loader; it prints an agent ID once the sensor is connected:
+To check a sensor, run `falconctl -g --aid --version` in a container through the
+sensor's bundled loader; it prints the sensor version, and an agent ID once the
+sensor is connected:
 
 ```bash
 aws ecs execute-command --cluster <cluster> --task <id> --container <name> --interactive \
-  --command "/tmp/CrowdStrike/rootfs/lib64/ld-linux-x86-64.so.2 --library-path /tmp/CrowdStrike/rootfs/lib64 /tmp/CrowdStrike/rootfs/bin/falconctl -g --aid"
+  --command "/tmp/CrowdStrike/rootfs/lib64/ld-linux-x86-64.so.2 --library-path /tmp/CrowdStrike/rootfs/lib64 /tmp/CrowdStrike/rootfs/bin/falconctl -g --aid --version"
 ```
 
 This only works on a task started with ECS Exec enabled. In dev, the easy path
