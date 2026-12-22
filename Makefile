@@ -10,6 +10,22 @@ API_PORT ?= 8080
 # (e.g. impl sets 54322) so dev and impl can run side by side without colliding
 # on the published host port. Container isolation is handled by COMPOSE_PROJECT_NAME.
 DB_PORT ?= 54321
+# Decoder ring: one deployment per catalog, CMS ARS for the
+# OpDivs in DECODER_RING_ARS_OPDIVS and NIST SP 800-53 for the rest, each run
+# locally with decoder ring's `make dev DEV_APP_PORT=…`. The API container
+# reaches them through the host; browsers open links on localhost.
+DECODER_RING_ARS_URL ?= http://host.docker.internal:3010
+DECODER_RING_ARS_PUBLIC_URL ?= http://localhost:3010
+DECODER_RING_NIST_URL ?= http://host.docker.internal:3011
+DECODER_RING_NIST_PUBLIC_URL ?= http://localhost:3011
+DECODER_RING_ARS_OPDIVS ?= CMS
+# The checkouts full-stack-up runs beside this one. They default to siblings of the
+# main checkout, so a git worktree of ztmf finds the same ones. Decoder ring's dev
+# server listens on the port in DECODER_RING_ARS_PUBLIC_URL.
+REPOS_DIR ?= $(abspath $(dir $(shell git rev-parse --path-format=absolute --git-common-dir 2>/dev/null))..)
+UI_DIR ?= $(REPOS_DIR)/ztmf-ui
+DR_DIR ?= $(REPOS_DIR)/zt-decoder-ring
+DR_PORT ?= $(lastword $(subst :, ,$(patsubst %/,%,$(DECODER_RING_ARS_PUBLIC_URL))))
 
 # Emberfall E2E runner install, resolved per platform. Releases are published as
 # emberfall_{Darwin,Linux}_{arm64,x86_64,i386}.tar.gz, so a hardcoded Linux URL
@@ -30,7 +46,7 @@ EMBERFALL_CHECKSUMS_URL := https://github.com/aquia-inc/emberfall/releases/downl
 # `make install-emberfall EMBERFALL_BIN_DIR=/usr/local/bin`.
 EMBERFALL_BIN_DIR ?= $(HOME)/.local/bin
 
-.PHONY: dev-setup dev-up dev-down dev-logs generate-jwt generate-openapi lint-openapi clean help test-empire-data test test-unit test-integration test-coverage test-coverage-view test-coverage-text test-build test-e2e test-full install-emberfall full-stack-up full-stack-down frontend-env db-shell-dev db-shell-prod db-forward-dev db-forward-prod check-questionnaire-versions
+.PHONY: decoder-ring-fixtures dev-setup dev-up dev-down dev-logs generate-jwt generate-openapi lint-openapi clean help test-empire-data test test-unit test-integration test-coverage test-coverage-view test-coverage-text test-build test-e2e test-full install-emberfall full-stack-up full-stack-down full-stack-status frontend-env db-shell-dev db-shell-prod db-forward-dev db-forward-prod check-questionnaire-versions
 
 # Default target
 help:
@@ -42,8 +58,9 @@ help:
 	@echo "  make dev-down        Stop backend services only"
 	@echo "  make dev-logs        Show backend service logs"
 	@echo "  make frontend-env    Generate frontend .env.development.local (auto-login token)"
-	@echo "  make full-stack-up   Start both backend and frontend (configures everything)"
-	@echo "  make full-stack-down Stop both backend and frontend"
+	@echo "  make full-stack-up   Start the API, the UI and decoder ring together (WITH_DR=no skips it)"
+	@echo "  make full-stack-down Stop what full-stack-up started"
+	@echo "  make full-stack-status Show what is running and whether each app answers"
 	@echo "  make clean           Clean up generated files"
 	@echo ""
 	@echo "Testing:"
@@ -73,6 +90,7 @@ help:
 	@echo ""
 	@echo "Examples:"
 	@echo "  make dev-setup                           # Full dev environment setup"
+	@echo "  make decoder-ring-fixtures               # Refresh the Decoder Ring contract fixtures from running Decoder Rings"
 	@echo "  make test                                 # Run all tests"
 	@echo "  make generate-jwt EMAIL=test@example.com # Generate JWT for specific user"
 	@echo "  make test-empire-data                    # Get tokens for Star Wars test users"
@@ -137,6 +155,8 @@ backend/compose-dev.yml:
 	@echo "      # with the docker-compose service name so the api container can" >> backend/compose-dev.yml
 	@echo "      # reach postgres over the internal docker network." >> backend/compose-dev.yml
 	@echo "      DB_ENDPOINT: postgre" >> backend/compose-dev.yml
+	@echo "    extra_hosts:" >> backend/compose-dev.yml
+	@echo "      - \"host.docker.internal:host-gateway\"" >> backend/compose-dev.yml
 	@echo "    ports:" >> backend/compose-dev.yml
 	@echo "      - \"$(API_PORT):$(API_PORT)\"" >> backend/compose-dev.yml
 	@echo "    volumes:" >> backend/compose-dev.yml
@@ -178,6 +198,13 @@ backend/dev.compose.env:
 	@echo "# api server settings" >> backend/dev.compose.env
 	@echo "PORT=$(API_PORT)" >> backend/dev.compose.env
 	@echo "ENVIRONMENT=local" >> backend/dev.compose.env
+	@echo "" >> backend/dev.compose.env
+	@echo "# decoder ring controls on questions; unreachable is fine" >> backend/dev.compose.env
+	@echo "DECODER_RING_ARS_URL=$(DECODER_RING_ARS_URL)" >> backend/dev.compose.env
+	@echo "DECODER_RING_ARS_PUBLIC_URL=$(DECODER_RING_ARS_PUBLIC_URL)" >> backend/dev.compose.env
+	@echo "DECODER_RING_NIST_URL=$(DECODER_RING_NIST_URL)" >> backend/dev.compose.env
+	@echo "DECODER_RING_NIST_PUBLIC_URL=$(DECODER_RING_NIST_PUBLIC_URL)" >> backend/dev.compose.env
+	@echo "DECODER_RING_ARS_OPDIVS=$(DECODER_RING_ARS_OPDIVS)" >> backend/dev.compose.env
 	@echo "✅ dev.compose.env created"
 
 # Start development services
@@ -408,10 +435,10 @@ test-full:
 # Uses Grand Moff Tarkin (ADMIN) from seed data by default
 # Override with: make frontend-env EMAIL=your.email@example.com
 frontend-env:
-	@if [ ! -d "../ztmf-ui" ]; then \
-		echo "❌ Frontend not found at ../ztmf-ui"; \
-		echo "   Clone ztmf-ui repo at same level as ztmf:"; \
-		echo "   git clone <ztmf-ui-repo-url> ../ztmf-ui"; \
+	@if [ ! -d "$(UI_DIR)" ]; then \
+		echo "❌ Frontend not found at $(UI_DIR)"; \
+		echo "   Clone it there, or set UI_DIR to an existing checkout:"; \
+		echo "   git clone https://github.com/CMS-Enterprise/ztmf-ui.git $(UI_DIR)"; \
 		exit 1; \
 	fi
 	@DEV_EMAIL=$${EMAIL:-Grand.Moff@DeathStar.Empire}; \
@@ -419,65 +446,60 @@ frontend-env:
 	PAYLOAD=$$(echo -n "{\"email\":\"$$DEV_EMAIL\"}" | openssl base64 -A | tr '+/' '-_' | tr -d '='); \
 	SIGNATURE=$$(echo -n "$$HEADER.$$PAYLOAD" | openssl dgst -sha256 -hmac 'zeroTrust' -binary | openssl base64 -A | tr '+/' '-_' | tr -d '='); \
 	TOKEN="$$HEADER.$$PAYLOAD.$$SIGNATURE"; \
-	echo "# Local development configuration" > ../ztmf-ui/.env.development.local; \
-	echo "# Generated by: make frontend-env" >> ../ztmf-ui/.env.development.local; \
-	echo "# Re-run 'make frontend-env' or 'make frontend-env EMAIL=you@example.com' to update" >> ../ztmf-ui/.env.development.local; \
-	echo "" >> ../ztmf-ui/.env.development.local; \
-	echo "# Backend API running locally" >> ../ztmf-ui/.env.development.local; \
-	echo "VITE_CF_DOMAIN=http://localhost:$(API_PORT)" >> ../ztmf-ui/.env.development.local; \
-	echo "" >> ../ztmf-ui/.env.development.local; \
-	echo "# Disable IDP for local dev" >> ../ztmf-ui/.env.development.local; \
-	echo "VITE_IDP_ENABLED=false" >> ../ztmf-ui/.env.development.local; \
-	echo "" >> ../ztmf-ui/.env.development.local; \
-	echo "# Legacy settings" >> ../ztmf-ui/.env.development.local; \
-	echo "TOKEN=" >> ../ztmf-ui/.env.development.local; \
-	echo "PROXY_URI=" >> ../ztmf-ui/.env.development.local; \
-	echo "// Generated by: make frontend-env (auth token for $$DEV_EMAIL)" > ../ztmf-ui/public/config.js; \
-	echo "window.ZTMF_RUNTIME_CONFIG = { authToken: \"$$TOKEN\" }" >> ../ztmf-ui/public/config.js; \
+	echo "# Local development configuration" > "$(UI_DIR)/.env.development.local"; \
+	echo "# Generated by: make frontend-env" >> "$(UI_DIR)/.env.development.local"; \
+	echo "# Re-run 'make frontend-env' or 'make frontend-env EMAIL=you@example.com' to update" >> "$(UI_DIR)/.env.development.local"; \
+	echo "" >> "$(UI_DIR)/.env.development.local"; \
+	echo "# Backend API running locally" >> "$(UI_DIR)/.env.development.local"; \
+	echo "VITE_CF_DOMAIN=http://localhost:$(API_PORT)" >> "$(UI_DIR)/.env.development.local"; \
+	echo "" >> "$(UI_DIR)/.env.development.local"; \
+	echo "# Disable IDP for local dev" >> "$(UI_DIR)/.env.development.local"; \
+	echo "VITE_IDP_ENABLED=false" >> "$(UI_DIR)/.env.development.local"; \
+	echo "" >> "$(UI_DIR)/.env.development.local"; \
+	echo "# Legacy settings" >> "$(UI_DIR)/.env.development.local"; \
+	echo "TOKEN=" >> "$(UI_DIR)/.env.development.local"; \
+	echo "PROXY_URI=" >> "$(UI_DIR)/.env.development.local"; \
+	echo "// Generated by: make frontend-env (auth token for $$DEV_EMAIL)" > "$(UI_DIR)/public/config.js"; \
+	echo "window.ZTMF_RUNTIME_CONFIG = { authToken: \"$$TOKEN\" }" >> "$(UI_DIR)/public/config.js"; \
 	echo "✅ Frontend configured for: $$DEV_EMAIL"; \
-	echo "   Files: ../ztmf-ui/.env.development.local, ../ztmf-ui/public/config.js"; \
+	echo "   Files: $(UI_DIR)/.env.development.local, $(UI_DIR)/public/config.js"; \
 	echo ""; \
 	echo "   To use a different user:"; \
 	echo "   make frontend-env EMAIL=your.email@example.com"
 
-# Full stack development (backend + frontend)
+# Refresh the tests' copies of each catalog's responses from running decoder rings:
+# the mappings, the whole-catalog export, and decoder ring's own pick export of a
+# few functions' controls, which the trim tests compare ZTMF's trim against.
+decoder-ring-fixtures:
+	@for c in ars:$${DR_ARS_PORT:-3010} nist:$${DR_NIST_PORT:-3011}; do \
+		dr="http://localhost:$${c#*:}"; \
+		json=backend/internal/decoderring/testdata/ztmm-mappings-$${c%%:*}.json; \
+		xl=backend/cmd/api/internal/spreadsheet/testdata/decoder-ring-export-$${c%%:*}; \
+		curl -sf "$$dr/api/v1/ztmm-mappings" | \
+		python3 -c 'import json,sys; json.dump(json.load(sys.stdin), sys.stdout, indent=1, sort_keys=True)' \
+		> $$json || exit 1; \
+		picks=$$(python3 scripts/decoder-ring-fixture-picks.py $$json) || exit 1; \
+		curl -sf -o $$xl-all.xlsx "$$dr/api/export?format=xlsx" || exit 1; \
+		curl -sf -o $$xl.xlsx "$$dr/api/export?format=xlsx&enhancements=without&pick=$$picks" || exit 1; \
+	done
+	@echo "✅ Fixtures refreshed (ARS's are gitignored and stay local); run: cd backend && go test ./internal/decoderring ./cmd/api/internal/migrations ./cmd/api/internal/spreadsheet"
+
+# Full stack development: the API and its database in Docker, plus the UI and
+# decoder ring as dev servers on the host. The sibling
+# checkouts come from UI_DIR and DR_DIR; CLONE=yes clones a missing one.
+# WITH_DR=no runs ZTMF alone, which hides the controls. scripts/full-stack.sh
+# does the work; tmp/full-stack/ holds the dev servers' PIDs and logs.
+FULL_STACK = API_PORT=$(API_PORT) UI_DIR="$(UI_DIR)" DR_DIR="$(DR_DIR)" DR_PORT=$(DR_PORT) \
+	WITH_DR=$(WITH_DR) CLONE=$(CLONE) MAKE="$(MAKE)" scripts/full-stack.sh
+
 full-stack-up:
-	@echo "Starting ZTMF full stack development environment..."
-	@if [ ! -d "../ztmf-ui" ]; then \
-		echo "❌ Frontend not found at ../ztmf-ui"; \
-		echo "   Clone ztmf-ui repo at same level as ztmf"; \
-		exit 1; \
-	fi
-	@echo ""
-	@echo "1/3 Starting backend..."
-	@make dev-up
-	@sleep 3
-	@echo ""
-	@echo "2/3 Configuring frontend auth..."
-	@make frontend-env
-	@echo ""
-	@echo "3/3 Starting frontend..."
-	@rm -rf ../ztmf-ui/node_modules/.vite
-	@cd ../ztmf-ui && npm run dev &
-	@sleep 2
-	@echo ""
-	@echo "✅ Full stack started!"
-	@echo ""
-	@echo "Services:"
-	@echo "  Frontend UI:  http://localhost:5174"
-	@echo "  Backend API:  http://localhost:$(API_PORT)"
-	@echo "  Database:     localhost:$(DB_PORT)"
-	@echo ""
-	@echo "Logged in as: Grand Moff Tarkin (ADMIN)"
-	@echo "To switch user: make frontend-env EMAIL=Admiral.Piett@executor.empire"
-	@echo ""
-	@echo "Stop with: make full-stack-down"
+	@$(FULL_STACK) up
 
 full-stack-down:
-	@echo "Stopping ZTMF full stack..."
-	@make dev-down
-	@pkill -f "vite" || true
-	@echo "✅ Full stack stopped"
+	@$(FULL_STACK) down
+
+full-stack-status:
+	@$(FULL_STACK) status
 
 # Database access to Aurora (replaces the EC2 bastion). Launches an on-demand
 # Fargate ops task, drops a shell or opens an SSM port-forward, then stops the

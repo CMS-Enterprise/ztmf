@@ -59,6 +59,7 @@ func TestSanitizeErrMapping(t *testing.T) {
 		{"invalid input -> 400", &model.InvalidInputError{}, 400},
 		{"no data -> 404", model.ErrNoData, 404},
 		{"not found -> 404", ErrNotFound, 404},
+		{"too many requests -> 429", ErrTooManyRequests, 429},
 		{"forbidden -> 403", ErrForbidden, 403},
 		{"past deadline -> 403", model.ErrPastDeadline, 403},
 		{"not unique -> 400", model.ErrNotUnique, 400},
