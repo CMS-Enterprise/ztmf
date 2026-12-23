@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/CMS-Enterprise/ztmf/backend/internal/config"
 	"slices"
 	"strings"
 	"testing"
@@ -134,6 +135,23 @@ func TestUsesArs(t *testing.T) {
 		if got := usesArs(code, ars); got != want {
 			t.Errorf("usesArs(%q) = %v, want %v", code, got, want)
 		}
+	}
+}
+
+func TestBuildCatalogs(t *testing.T) {
+	dr := config.DecoderRing{ArsURL: "https://dr.test", ArsPublicURL: "https://dr.example"}
+	ars, nist := buildCatalogs(dr, nil, false)
+	if ars.source == nil || ars.publicURL != "https://dr.example" || nist.source != nil {
+		t.Errorf("NIST off: ars=%+v nist=%+v", ars, nist)
+	}
+	dr.NistEnabled = true
+	ars, nist = buildCatalogs(dr, nil, false)
+	if ars.source == nil || nist.source == nil || nist.source == ars.source || nist.publicURL != "" {
+		t.Errorf("NIST on: want two clients, NIST's with no links; ars=%+v nist=%+v", ars, nist)
+	}
+	dr.ArsURL = ""
+	if ars, nist = buildCatalogs(dr, nil, false); ars.source != nil || nist.source != nil {
+		t.Errorf("no URL: want both off; ars=%+v nist=%+v", ars, nist)
 	}
 }
 

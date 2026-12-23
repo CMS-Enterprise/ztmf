@@ -16,7 +16,7 @@ import (
 // revalidates on every read unless a test sets freshFor.
 func testClient(t *testing.T, url string) *Client {
 	t.Helper()
-	c, err := NewClient(url, true)
+	c, err := NewClient(url, ARS, true)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -24,7 +24,7 @@ func testClient(t *testing.T, url string) *Client {
 	return c
 }
 
-const body = `{"catalogKey":"test-catalog","catalogLabel":"Test catalog","functions":{"data.logging":[{"controlNumber":"AU-02","oscalId":"au-2","title":"Event Logging","parentControlNumber":null,"maturities":["INITIAL"]}]}}`
+const body = `{"catalogKey":"cms-ars-test","catalogLabel":"Test catalog","functions":{"data.logging":[{"controlNumber":"AU-02","oscalId":"au-2","title":"Event Logging","parentControlNumber":null,"maturities":["INITIAL"]}]}}`
 
 func TestMappingsRevalidatesWithETag(t *testing.T) {
 	var conditional atomic.Int32
@@ -178,14 +178,42 @@ func TestMappingsIgnoresACallerThatGaveUp(t *testing.T) {
 }
 
 func TestNewClientRefusesPlainHTTPUnlessAllowed(t *testing.T) {
-	if _, err := NewClient("http://dr.test", false); err == nil {
+	if _, err := NewClient("http://dr.test", ARS, false); err == nil {
 		t.Error("want plain http refused")
 	}
-	if _, err := NewClient("https://dr.test", false); err != nil {
+	if _, err := NewClient("https://dr.test", ARS, false); err != nil {
 		t.Errorf("https refused: %v", err)
 	}
-	if _, err := NewClient("dr.test", true); err == nil {
+	if _, err := NewClient("dr.test", ARS, true); err == nil {
 		t.Error("want a URL with no scheme or host refused")
+	}
+}
+
+func TestNewClientRefusesAnUnknownCatalog(t *testing.T) {
+	if _, err := NewClient("https://dr.test", "cms-ars", false); err == nil {
+		t.Error("want an unknown catalog refused")
+	}
+}
+
+func TestMappingsNamesTheCatalogAndRefusesAnother(t *testing.T) {
+	// An old decoder ring ignores catalog and answers ARS.
+	var query string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		query = r.URL.RawQuery
+		w.Write([]byte(body))
+	}))
+	defer srv.Close()
+
+	if _, _, err := testClient(t, srv.URL).Mappings(context.Background()); err != nil || query != "catalog=ars" {
+		t.Fatalf("ARS: query=%q err=%v", query, err)
+	}
+	nist, err := NewClient(srv.URL, NIST, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, _, err := nist.Mappings(context.Background())
+	if query != "catalog=nist" || err == nil || m != nil {
+		t.Fatalf("NIST: query=%q m=%v err=%v, want ARS refused", query, m, err)
 	}
 }
 
@@ -339,7 +367,7 @@ func TestDialAddrKeepsTheURLsHostForTLS(t *testing.T) {
 	}))
 	defer srv.Close()
 	// The test server's certificate names example.com; nothing resolves it here.
-	c, err := NewClient("https://example.com", false)
+	c, err := NewClient("https://example.com", ARS, false)
 	if err != nil {
 		t.Fatal(err)
 	}

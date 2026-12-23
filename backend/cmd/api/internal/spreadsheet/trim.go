@@ -21,6 +21,15 @@ const maxUnzipBytes = 64 << 20
 // openOptions keeps a hostile or broken file from unzipping without bound.
 var openOptions = excelize.Options{UnzipSizeLimit: maxUnzipBytes}
 
+// CatalogOf is the catalog a decoder ring export names as its title, e.g. "CMS ARS 5.2".
+func CatalogOf(f *excelize.File) (string, error) {
+	props, err := f.GetDocProps()
+	if err != nil {
+		return "", err
+	}
+	return props.Title, nil
+}
+
 // OpenTrimmed opens decoder ring's whole-catalog export with only the picked
 // controls left on its data sheets (each one found by a header row starting
 // "Control"), and its About sheet describing them, as decoder ring's own export
@@ -307,6 +316,10 @@ func describePicks(f *excelize.File, picks []string, controls int) error {
 		case "Controls":
 			err = f.SetCellValue(aboutSheet, cell, strconv.Itoa(controls))
 		case "Open this export in the app":
+			// NIST's row says it has no page in the app instead of linking to one.
+			if !strings.HasPrefix(r[1], "http") {
+				continue
+			}
 			base, _, _ := strings.Cut(r[1], "?")
 			link := base + "?pick=" + list + "&enhancements=without"
 			if err = f.SetCellValue(aboutSheet, cell, link); err == nil {

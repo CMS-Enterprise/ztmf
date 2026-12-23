@@ -60,7 +60,7 @@ components:
         notInCatalog:
           description: |-
             The function is linked to ZTMM functions, but this catalog maps none of
-            them (NIST has no Governance, cross-cutting or Data Logging functions).
+            them (Data Logging, in both catalogs today).
           type: boolean
       type: object
     controller.ReactivateRequest:
@@ -2177,6 +2177,12 @@ paths:
         name: functionid
         schema:
           type: integer
+      - description: Only the controls the system needs, as the questionnaire lists
+          them
+        in: query
+        name: needed
+        schema:
+          type: boolean
       responses:
         "200":
           content:

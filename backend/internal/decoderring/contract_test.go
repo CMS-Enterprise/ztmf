@@ -10,18 +10,19 @@ import (
 )
 
 // The fixtures are real /api/v1/ztmm-mappings responses from each catalog,
-// refreshed with `make decoder-ring-fixtures`. Only NIST's is committed; ARS's
-// stays local. Decoder Ring holds its side of this contract in its own
+// refreshed with `make decoder-ring-fixtures`. They carry Decoder Ring's
+// mappings, so they stay local and these skip in CI. Decoder Ring holds its side of this contract in its own
 // consumer integration test.
-var catalogFixtures = map[string]string{
-	"cms-ars-5.2":    "testdata/ztmm-mappings-ars.json",
-	"nist-800-53-r5": "testdata/ztmm-mappings-nist.json",
+var catalogFixtures = map[Catalog]struct{ key, path string }{
+	ARS:  {"cms-ars-5.2", "testdata/ztmm-mappings-ars.json"},
+	NIST: {"nist-800-53-r5", "testdata/ztmm-mappings-nist.json"},
 }
 
 func TestClientReadsEachCatalogsResponse(t *testing.T) {
 	maturities := []string{"TRADITIONAL", "INITIAL", "ADVANCED", "OPTIMAL", "TBD"}
 	designations := []string{"KEY", "SUPPORTING", "INFORMATIVE"}
-	for catalogKey, path := range catalogFixtures {
+	for catalog, f := range catalogFixtures {
+		catalogKey, path := f.key, f.path
 		t.Run(catalogKey, func(t *testing.T) {
 			body, err := os.ReadFile(path)
 			if os.IsNotExist(err) {
@@ -36,7 +37,11 @@ func TestClientReadsEachCatalogsResponse(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			m, _, err := testClient(t, srv.URL).Mappings(context.Background())
+			c, err := NewClient(srv.URL, catalog, true)
+			if err != nil {
+				t.Fatal(err)
+			}
+			m, _, err := c.Mappings(context.Background())
 			if err != nil {
 				t.Fatal(err)
 			}
