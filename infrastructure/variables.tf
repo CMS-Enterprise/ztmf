@@ -65,3 +65,37 @@ variable "falcon_image" {
   type        = string
   default     = null
 }
+
+variable "decoder_ring_enabled" {
+  description = "Show Decoder Ring's ARS controls on questions and in exports (ztmf-misc#511): an interface endpoint for Decoder Ring's PrivateLink endpoint service (named in the SSM parameter /ztmf/<env>/decoder-ring/endpoint-service) in the private subnets, and the DECODER_RING_* env on the API task. Decoder Ring's endpoint service (zt-decoder-ring#775) must exist first, or the apply fails. With it off the API hides the controls."
+  type        = bool
+  default     = false
+}
+
+variable "decoder_ring_nist_enabled" {
+  description = "Show NIST SP 800-53 controls on non-CMS systems, read from the same Decoder Ring with catalog=nist (ztmf-misc#544). Applies only with decoder_ring_enabled; off leaves CMS systems as they are. Turn on once Decoder Ring serves catalog=nist (zt-decoder-ring#793) in this environment."
+  type        = bool
+  default     = false
+}
+
+variable "decoder_ring_ars_url" {
+  description = "Decoder Ring's base URL, e.g. https://dev.decoderring.cloud.cms.gov. The API sends requests to the endpoint but keeps this host for TLS."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = !var.decoder_ring_enabled || can(regex("^https://[a-z0-9.-]+$", var.decoder_ring_ars_url))
+    error_message = "decoder_ring_ars_url must be an https URL with no path or trailing slash when decoder_ring_enabled is true."
+  }
+}
+
+variable "decoder_ring_ars_public_url" {
+  description = "Decoder Ring's URL as browsers reach it, for the \"View in Decoder Ring\" and export links. Null uses decoder_ring_ars_url."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.decoder_ring_ars_public_url == null || can(regex("^https://[a-z0-9.-]+$", var.decoder_ring_ars_public_url))
+    error_message = "decoder_ring_ars_public_url must be null or an https URL with no path or trailing slash."
+  }
+}

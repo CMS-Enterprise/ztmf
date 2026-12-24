@@ -139,6 +139,21 @@ manual `workflow_dispatch`). The workflow updates the `ztmf_ops_tag` SSM
 parameter, which the task definition reads so `terraform apply` picks up the
 new image SHA on the next deploy.
 
+## Decoder Ring
+
+`decoder_ring_enabled` turns on Decoder Ring's ARS controls on questions and in the exports (ztmf-misc#511, part of ztmf-misc#512). The API reads Decoder Ring over PrivateLink, and browsers follow links to its public URL. It is on in dev and off in prod.
+
+- **Order.** Decoder Ring's endpoint service comes first in each environment (zt-decoder-ring#775). Its apply prints `ztmf_endpoint_service_name`; seed it as `/ztmf/<env>/decoder-ring/endpoint-service` (below) before turning the switch on here. With the switch on and no parameter or no such service, ZTMF's apply fails; the app itself never depends on Decoder Ring being up.
+
+  ```bash
+  aws ssm put-parameter --name /ztmf/<env>/decoder-ring/endpoint-service \
+    --type String --value "<ztmf_endpoint_service_name from Decoder Ring>"
+  ```
+- **What it creates** (`decoder-ring.tf`). An interface endpoint for that service in the private subnets, one subnet in each zone the service offers, with private DNS off. Its security group admits 443 from the API task only.
+- **The API's environment.** `DECODER_RING_ARS_URL` and `DECODER_RING_ARS_PUBLIC_URL` (the same unless `decoder_ring_ars_public_url` is set), `DECODER_RING_ARS_DIAL_ADDR`, the endpoint's regional DNS name and `:443`, and `DECODER_RING_IAM_AUTH=true`. The API connects to the endpoint but keeps the URL's host for TLS, so no private DNS is needed.
+- **NIST.** `decoder_ring_nist_enabled` (on in dev, off in prod) sets `DECODER_RING_NIST_ENABLED`, so non-CMS systems show NIST SP 800-53 controls read over the same endpoint with `?catalog=nist`. It only applies with `decoder_ring_enabled` on, and until Decoder Ring serves NIST, non-CMS systems show no controls.
+- **Identity.** Each mappings request carries a presigned STS `GetCallerIdentity` URL signed with the API task role, and Decoder Ring accepts only the role in its `ZTMF_ROLE_ARN`. Decoder Ring needs that role's ARN in its `/ztdr/<env>/ztmf-role-arn` parameter before its own apply. The role already exists, so read it with `aws iam get-role --role-name ztmf_api_task --query Role.Arn --output text` rather than waiting for this root's `api_task_role_arn` output, which only appears after an apply. Presigning needs no IAM permission. impl has its own task role, so it stays off.
+
 ## Required SSM Parameters (Per Environment)
 
 Some Terraform data sources read configuration from SSM Parameter Store. These
@@ -153,6 +168,7 @@ with a data source error rather than just blocking a single resource.
 | `/ztmf/<env>/cert-rotation/acm-arn`         | `String` | CloudFront viewer cert, internal ALB listener, cert-rotation Lambda | **Yes** when `enable_cert_rotation_lambda = true` |
 | `/ztmf/<env>/ops/image-tag` (`ztmf_ops_tag`) | `String` | `ztmf_ops` ECS task definition                           | Yes (auto-managed by ops-image workflow)   |
 | `/crowdstrike/falconctl-opts/<cluster>`     | `SecureString` | Falcon sensor (`FALCONCTL_OPTS`) in the `ztmf_api` and `ztmf_ops` tasks, and in dev also every per-PR preview task (`ztmf` cluster) | When `falcon_enabled = true` (pr-env: on by default); see below |
+| `/ztmf/<env>/decoder-ring/endpoint-service` | `String` | Decoder Ring interface endpoint (`decoder-ring.tf`) | When `decoder_ring_enabled = true`; Decoder Ring's `ztmf_endpoint_service_name` output |
 
 ### CrowdStrike Falcon sensor
 

@@ -39,3 +39,12 @@ pr_env_enabled = true
 
 # CrowdStrike Falcon container sensor in every ECS task.
 falcon_enabled = true
+
+# Decoder Ring's ARS controls on questions and in exports, over PrivateLink
+# (ztmf-misc#511). Needs /ztmf/dev/decoder-ring/endpoint-service, seeded from
+# Decoder Ring's dev apply (zt-decoder-ring#775), before this applies.
+decoder_ring_enabled = true
+decoder_ring_ars_url = "https://dev.decoderring.cloud.cms.gov"
+# NIST controls on non-CMS systems (ztmf-misc#544); shows nothing until Decoder
+# Ring serves catalog=nist in dev (zt-decoder-ring#805).
+decoder_ring_nist_enabled = true
