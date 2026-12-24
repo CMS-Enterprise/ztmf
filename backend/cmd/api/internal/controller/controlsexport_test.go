@@ -97,7 +97,7 @@ func TestControlRows(t *testing.T) {
 	links := map[int32][]string{1: {"identity.access-management"}, 2: {"identity.risk-assessments"}}
 	no := false
 
-	rows, picks := controlRows(answers, links, m, "http://dr.test", &controlProfile{level: "Moderate", hva: &no})
+	rows, picks := controlRows(answers, links, m, "http://dr.test", &controlProfile{level: "Moderate", hva: &no}, false)
 
 	if len(rows) != 3 {
 		t.Fatalf("rows = %+v, want Q1's two controls and Q2's one", rows)
@@ -115,9 +115,9 @@ func TestControlRows(t *testing.T) {
 		t.Errorf("Q2 = %+v, want not answered and no next level", r)
 	}
 
-	rows, _ = controlRows(answers, links, m, "", nil)
-	if rows[0].NextLevel || rows[0].Required != "Unknown (no FIPS level)" {
-		t.Errorf("without FIPS: %+v", rows[0])
+	rows, _ = controlRows(answers, links, m, "", nil, true)
+	if len(rows) != 3 || rows[0].NextLevel || rows[0].Required != "Unknown (no FIPS level)" {
+		t.Errorf("without FIPS, every control counts as needed: %+v", rows)
 	}
 }
 
@@ -142,5 +142,22 @@ func TestOnlyFunction(t *testing.T) {
 	}
 	if got := onlyFunction(answers, 3); len(got) != 0 {
 		t.Errorf("unanswered function = %v, want none", got)
+	}
+}
+
+func TestControlRowsNeededOnly(t *testing.T) {
+	m := &decoderring.Mappings{Functions: map[string][]decoderring.Control{
+		"identity.access-management": {ctl("AC-02", []string{"INITIAL"}), ctl("AC-03", []string{"INITIAL"}, "High")},
+	}}
+	answers := []*model.Answer{{FunctionID: 1, Pillar: "Identity", Question: "Q1"}}
+	links := map[int32][]string{1: {"identity.access-management"}}
+	no := false
+	moderate := &controlProfile{level: "Moderate", hva: &no}
+
+	if _, picks := controlRows(answers, links, m, "", moderate, true); !slices.Equal(picks, []string{"AC-02"}) {
+		t.Errorf("needed only: picks = %v, want AC-03 (High only) left out", picks)
+	}
+	if _, picks := controlRows(answers, links, m, "", moderate, false); !slices.Equal(picks, []string{"AC-02", "AC-03"}) {
+		t.Errorf("all: picks = %v", picks)
 	}
 }

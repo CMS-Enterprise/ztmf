@@ -25,6 +25,7 @@ import (
 // @Param			fismasystemid	path	int	true	"System; its OpDiv picks the catalog"
 // @Param			datacallid		query	int	true	"Data call whose answers set the next level"
 // @Param			functionid		query	int	false	"Only this question's function"
+// @Param			needed			query	bool	false	"Only the controls the system needs, as the questionnaire lists them"
 // @Produce		json
 // @Failure		400	{object}	apiResponse[any]
 // @Failure		403	{object}	apiResponse[any]
@@ -46,6 +47,7 @@ func ExportSystemControls(w http.ResponseWriter, r *http.Request) {
 		respond(w, r, nil, ErrInvalidQueryParam)
 		return
 	}
+	neededOnly := r.URL.Query().Get("needed") == "true"
 	var functionID int32
 	if raw := r.URL.Query().Get("functionid"); raw != "" {
 		if functionID, valid = pathInt32(raw); !valid {
@@ -102,7 +104,7 @@ func ExportSystemControls(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	profile, source := systemProfile(ctx, sys)
-	rows, picks := controlRows(answers, links, m, cat.publicURL, profile)
+	rows, picks := controlRows(answers, links, m, cat.publicURL, profile, neededOnly)
 	if len(picks) == 0 {
 		respond(w, r, nil, ErrNotFound)
 		return
@@ -124,6 +126,12 @@ func ExportSystemControls(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer file.Close()
+	// Never send a file from another catalog than the mappings checked: ARS must not reach a NIST system.
+	if name, err := spreadsheet.CatalogOf(file); err != nil || name != m.CatalogLabel {
+		log.Printf("ExportSystemControls: decoder ring's export is %q (err %v), want %q", name, err, m.CatalogLabel)
+		respond(w, r, nil, ErrServiceUnavailable)
+		return
+	}
 	fips := "Unknown"
 	if profile != nil {
 		fips = profile.level
@@ -192,7 +200,8 @@ func onlyFunction(answers []*model.Answer, functionID int32) []*model.Answer {
 
 // controlRows lists each answered or applicable function's controls, in the
 // questionnaire's order, and the controls to keep from decoder ring's export.
-func controlRows(answers []*model.Answer, links map[int32][]string, m *decoderring.Mappings, publicURL string, p *controlProfile) ([]spreadsheet.ControlRow, []string) {
+// With neededOnly, a control the system's FIPS level doesn't need is left out.
+func controlRows(answers []*model.Answer, links map[int32][]string, m *decoderring.Mappings, publicURL string, p *controlProfile, neededOnly bool) ([]spreadsheet.ControlRow, []string) {
 	var rows []spreadsheet.ControlRow
 	var picks []string
 	seen := map[int32]bool{}
@@ -211,6 +220,9 @@ func controlRows(answers []*model.Answer, links map[int32][]string, m *decoderri
 			answerMaturity = maturityName(*a.Score)
 		}
 		for _, c := range functionControls(m, publicURL, links[a.FunctionID]).Controls {
+			if neededOnly && p != nil && requirementFor(c.Baselines, *p) == "not-required" {
+				continue
+			}
 			row := spreadsheet.ControlRow{
 				Pillar:         a.Pillar,
 				Question:       a.Question,

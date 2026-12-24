@@ -15,7 +15,7 @@ import (
 // ErrRateLimited means decoder ring is refusing exports for now and ZTMF has no copy to serve.
 var ErrRateLimited = errors.New("decoder ring export rate limited")
 
-// maxExportBytes caps an export; the whole ARS catalog is about 400 KB.
+// maxExportBytes caps an export; the whole ARS catalog is about 400 KB, NIST's about 800 KB.
 const maxExportBytes = 16 << 20
 
 // exportTimeout allows for decoder ring building the file, which its own route
@@ -88,7 +88,7 @@ func (c *Client) fetchExport(ctx context.Context, etag string) ([]byte, string, 
 	client := *c.http
 	client.Timeout = exportTimeout
 	for attempt := 0; ; attempt++ {
-		req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/export?format=xlsx", nil)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.baseURL+"/api/export?format=xlsx&framework="+framework[c.catalog], nil)
 		if err != nil {
 			return nil, "", err
 		}

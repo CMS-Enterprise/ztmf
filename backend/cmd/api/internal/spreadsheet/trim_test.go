@@ -90,16 +90,35 @@ func TestTrimSheetRefusesPartsItCannotRenumber(t *testing.T) {
 func TestRemoveRowsMatchesTheFastPath(t *testing.T) {
 	whole, _ := os.ReadFile(fixture(t, "nist", "-all"))
 	f, _ := excelize.OpenReader(bytes.NewReader(whole))
-	if err := removeRows(f, map[string][]int{"Frequency": {1, 2, 3}}); err != nil {
+	if err := removeRows(f, map[string][]int{"Related": {1, 2, 3}}); err != nil {
 		t.Fatal(err)
 	}
-	if rows, _ := f.GetRows("Frequency"); len(rows) != 3 {
-		t.Errorf("Frequency has %d rows, want 3", len(rows))
+	if rows, _ := f.GetRows("Related"); len(rows) != 3 {
+		t.Errorf("Related has %d rows, want 3", len(rows))
 	}
 }
 
-// catalogs are the decoder ring catalogs these tests run against. Only NIST's
-// fixtures are committed; ARS's come from `make decoder-ring-fixtures` and stay local.
+func TestCatalogOfNamesTheExportsCatalog(t *testing.T) {
+	src := excelize.NewFile()
+	if err := src.SetDocProps(&excelize.DocProperties{Title: "NIST SP 800-53 Rev. 5.2.0"}); err != nil {
+		t.Fatal(err)
+	}
+	var buf bytes.Buffer
+	if err := src.Write(&buf); err != nil {
+		t.Fatal(err)
+	}
+	f, err := OpenTrimmed(buf.Bytes(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	if got, err := CatalogOf(f); err != nil || got != "NIST SP 800-53 Rev. 5.2.0" {
+		t.Errorf("CatalogOf = %q, %v", got, err)
+	}
+}
+
+// catalogs are the decoder ring catalogs these tests run against. Their fixtures
+// come from `make decoder-ring-fixtures` and stay local, so these skip in CI.
 var catalogs = []string{"ars", "nist"}
 
 // fixture is a decoder ring export's path, skipping the test when it isn't on disk.
